@@ -17,12 +17,17 @@ function fmtElapsed(sec) {
 
 /**
  * The tile is the TV's own icon, downloaded from the TV by the native side and handed over as a
- * data URI. When the TV serves no icon for an app, the tile says so: a dashed placeholder with the
- * app's first letter. Nothing here draws a logo of its own.
+ * data URI. Until that icon arrives, or when the TV serves none for an app, the tile holds a plain
+ * neutral app glyph: no letter, no text. Nothing here draws a logo of its own.
  */
+const APP_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<rect x="3.4" y="3.4" width="7.2" height="7.2" rx="2.2"/><rect x="13.4" y="3.4" width="7.2" height="7.2" rx="2.2"/>'
+  + '<rect x="3.4" y="13.4" width="7.2" height="7.2" rx="2.2"/><rect x="13.4" y="13.4" width="7.2" height="7.2" rx="2.2"/>'
+  + '</svg>';
+
 function appTile(a) {
-  const initial = (a.title || '?').trim().charAt(0).toUpperCase();
-  const inner = a.icon ? `<img src="${a.icon}" alt="">` : `<span class="ph">${esc(initial)}</span>`;
+  const inner = a.icon ? `<img src="${a.icon}" alt="">` : `<span class="ph">${APP_GLYPH}</span>`;
   return `<button class="app${a.icon ? '' : ' noicon'}" data-act="launch" data-app="${esc(a.id)}">
     <span class="tile">${inner}</span>
     <span class="aname">${esc(a.title || '')}</span>

@@ -252,8 +252,8 @@ body[dir="rtl"] .found .fmeta, body[dir="rtl"] .model .mmeta { text-align: end; 
 }
 .app:active .tile { transform: scale(.93); border-color: rgba(255,255,255,.22); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 .app .tile img { width: 42px; height: 42px; object-fit: contain; }
-.app .tile .ph { font-size: 19px; font-weight: 600; color: var(--muted); }
-.app.noicon .tile { border-style: dashed; border-color: rgba(255,255,255,.13); background: rgba(255,255,255,.025); }
+.app .tile .ph { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted-2); }
+.app .tile .ph svg { width: 26px; height: 26px; display: block; }
 .app .aname { display: block; font-size: 10px; color: var(--muted); margin-top: 8px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app.placeholder .tile { color: var(--muted-2); font-size: 9px; }
 
