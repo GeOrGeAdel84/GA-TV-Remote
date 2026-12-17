@@ -157,23 +157,26 @@ function renderCatalog() {
   const order = CATALOG.map(b => b.id).filter(id => groups[id]);
   Object.keys(groups).forEach(k => { if (order.indexOf(k) < 0) order.push(k); });
 
-  let idx = 0;
+  const tvRow = (d) => `<div class="tvrow">
+    <button class="tvopen" data-act="openDev" data-id="${esc(d.id)}">
+      <span class="dot ${(d.clientKey || d.token) ? 'paired' : ''}"></span>
+      <span class="grow">
+        <span class="dname">${esc(d.name || d.model)}</span>
+        <span class="dmeta">${esc(d.model || '')} · <span class="dir-ltr">${esc(d.ip)}</span></span>
+      </span>
+    </button>
+    <button class="tvedit" data-act="editDev" data-id="${esc(d.id)}" aria-label="${ar ? 'تعديل التلفزيون' : 'Edit this TV'}">${ICONS.pencil}</button>
+  </div>`;
+
   const tvSections = order.map(k => {
     const b = brand(k);
-    return `<div class="glabel2"><span>${esc(b ? L(b.name) : k)}</span><i></i><span class="num" style="font-size:10px;color:var(--muted-2)">${groups[k].length}</span></div>
-    ${groups[k].map(d => {
-      idx++;
-      const paired = !!(d.clientKey || d.token);
-      return `<div class="bay">
-        <span class="idx">${String(idx).padStart(2, '0')}</span>
-        <button class="body" data-act="openDev" data-id="${esc(d.id)}" style="text-align:start">
-          <div class="nm">${esc(d.name || d.model)}</div>
-          <div class="mt">${esc(d.model || '')} · ${esc(d.ip)}</div>
-        </button>
-        <span class="tag ${paired ? '' : 'off'}">${paired ? (ar ? 'متقرن' : 'Paired') : (ar ? 'مش متقرن' : 'Not paired')}</span>
-        <button class="pencil" data-act="editDev" data-id="${esc(d.id)}" aria-label="${ar ? 'تعديل التلفزيون' : 'Edit this TV'}">${ICONS.pencil}</button>
-      </div>`;
-    }).join('')}`;
+    return `<div class="tvgroup">
+      <div class="tvghead">
+        <span class="tvgname">${esc(b ? L(b.name) : k)}</span>
+        <span class="tvgcount num">${groups[k].length}</span>
+      </div>
+      ${groups[k].map(tvRow).join('')}
+    </div>`;
   }).join('');
 
   const cards = CATALOG.map(b => {
@@ -198,11 +201,6 @@ function renderCatalog() {
       <div class="section-label"><h2>${ar ? 'ضيف تلفزيون' : 'Add a TV'}</h2><span class="count">${CATALOG.length}</span></div>
       <div class="brandgrid">${cards}</div>
       <div class="footnote">${t('foot')}</div>
-    </div>
-    <div class="tabbar">
-      <button class="on" data-act="openCatalog">${ar ? 'تلفزيوناتي' : 'My TVs'}</button>
-      <button data-act="quickScan">${ar ? 'بحث' : 'Scan'}</button>
-      <button data-act="openLastSettings">${ar ? 'إعدادات' : 'Settings'}</button>
     </div>
   </div>`;
 }

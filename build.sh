@@ -10,7 +10,7 @@ echo "[1/6] aapt2 compile"
 echo "[2/6] aapt2 link"
 "$BT/aapt2" link -o build/base.apk -I "$PLAT" --manifest AndroidManifest.xml -A assets \
   --java build/gen --min-sdk-version 21 --target-sdk-version 34 \
-  --version-code 14 --version-name 2.5 build/res.zip
+  --version-code 16 --version-name 2.7 build/res.zip
 echo "[3/6] javac"
 "$SDK/jdk-17.0.13+11/bin/javac" -encoding UTF-8 --release 8 -nowarn -classpath "$PLAT" \
   -d build/classes build/gen/com/instinct/tvremote/R.java $(find src -name '*.java')
@@ -27,6 +27,6 @@ if [ ! -f keystore.jks ]; then
     -dname "CN=Instinct TV Remote, O=Instinct, C=EG" >/dev/null 2>&1
 fi
 JAVA_HOME="$SDK/jdk-17.0.13+11" "$BT/apksigner" sign --ks keystore.jks --ks-pass pass:instinct --key-pass pass:instinct \
-  --out build/tv-remote-2.5.apk build/app-aligned.apk
-"$BT/apksigner" verify --print-certs build/tv-remote-2.5.apk | head -4
-ls -la build/tv-remote-2.5.apk
+  --out build/tv-remote-2.7.apk build/app-aligned.apk
+"$BT/apksigner" verify --print-certs build/tv-remote-2.7.apk | head -4
+ls -la build/tv-remote-2.7.apk

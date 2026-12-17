@@ -36,39 +36,50 @@ function appTile(a) {
 function nowCard(d, r) {
   const ar = S.lang === 'ar';
   if (!r.connected) {
-    return `<div class="ticker off"><span class="bar"></span><div class="tx">
-      <div class="lb">${t('nowTitle')}</div>
-      <div class="tt">${ar ? 'التلفزيون مش متصل — هيبان هنا اللي شغال أول ما يتصل' : 'TV not connected — now playing appears here once it connects'}</div>
-    </div></div>`;
+    return `<div class="nowcard off">
+      <div class="ngrow">
+        <div class="nlabel">${t('nowTitle')}</div>
+        <div class="nmedia">${ar ? 'هيبان هنا اللي شغال على التلفزيون أول ما يتصل.' : 'What is playing on the TV shows here once it connects.'}</div>
+      </div>
+    </div>`;
   }
   const app = appTitle(r.nowApp || r.app);
   const media = r.nowMedia || '';
   const secs = r.nowElapsed || 0;
-  return `<div class="ticker"><span class="bar"></span><div class="tx">
-    <div class="lb">${t('nowTitle')}</div>
-    <div class="tt"><b id="nowapp">${esc(app || (ar ? 'التلفزيون' : 'TV'))}</b> · <span id="nowmedia">${esc(media || (ar ? 'مفيش حاجة مفتوحة' : 'Nothing open'))}</span></div>
-  </div><span class="tm" id="nowtime" style="${secs > 4 ? '' : 'display:none'}">${secs > 4 ? fmtElapsed(secs) : ''}</span></div>`;
+  return `<div class="nowcard">
+    <div class="ngrow">
+      <div class="nlabel" id="nowlabel">${t('nowTitle')}</div>
+      <div class="napp" id="nowapp">${esc(app || (ar ? 'التلفزيون' : 'TV'))}</div>
+      <div class="nmedia" id="nowmedia">${esc(media || (ar ? 'مفيش حاجة مفتوحة' : 'Nothing open'))}</div>
+    </div>
+    <div class="ntime${secs > 4 ? '' : ' idle'}" id="nowtime" style="${secs > 4 ? '' : 'display:none'}">${secs > 4 ? fmtElapsed(secs) : ''}</div>
+  </div>`;
 }
 
 function dpadStage(r) {
-  return `<div class="crosswrap">
-    <div class="cross">
-      <button class="up" data-act="key" data-k="up">${ICONS.up}</button>
-      <button class="lf" data-act="key" data-k="left">${ICONS.left}</button>
-      <button class="ok" data-act="key" data-k="ok">OK</button>
-      <button class="rt" data-act="key" data-k="right">${ICONS.right}</button>
-      <button class="dn" data-act="key" data-k="down">${ICONS.down}</button>
-    </div>
-    <div class="rocker">
+  const volPct = r.volume == null ? 0 : Math.max(0, Math.min(100, r.volume));
+  return `<div class="padarea">
+    <div class="rail">
       <span class="lbl">${t('vol')}</span>
-      <div class="rk">
+      <div class="rock">
         <button data-act="key" data-k="volup">${ICONS.plus}</button>
         <button data-act="key" data-k="voldown">${ICONS.minus}</button>
       </div>
+      <span class="lbl num">${r.volume == null ? '—' : volPct}</span>
+    </div>
+    <div class="dpad">
+      <div class="ring"></div><div class="ring2"></div>
+      <button class="up" data-act="key" data-k="up">${ICONS.up}</button>
+      <button class="down" data-act="key" data-k="down">${ICONS.down}</button>
+      <button class="left" data-act="key" data-k="left">${ICONS.left}</button>
+      <button class="right" data-act="key" data-k="right">${ICONS.right}</button>
+      <button class="ok" data-act="key" data-k="ok">OK</button>
+    </div>
+    <div class="rail">
       <span class="lbl">${t('ch')}</span>
-      <div class="rk ch">
-        <button data-act="key" data-k="chup">${ICONS.up}</button>
-        <button data-act="key" data-k="chdown">${ICONS.down}</button>
+      <div class="rock">
+        <button data-act="key" data-k="chup">${ICONS.chup}</button>
+        <button data-act="key" data-k="chdown">${ICONS.chdown}</button>
       </div>
     </div>
   </div>`;
@@ -86,6 +97,16 @@ function touchStage() {
       <button data-act="key" data-k="home">${ICONS.home}</button>
     </div>
   </div>`;
+}
+
+function airNote() {
+  const s = S.airSensor;
+  if (!s || s === 'gyro') return '';
+  const ar = S.lang === 'ar';
+  const txt = s === 'tilt'
+    ? (ar ? 'الموبايل ده مفيش فيه جيروسكوب — المؤشر بيتحرك مع ميل الموبايل' : 'No gyroscope on this phone — the pointer follows how you tilt it')
+    : (ar ? 'المؤشر بيتحرك من حساس الاتجاه' : 'Pointer driven by the orientation sensor');
+  return `<div class="airnote">${esc(txt)}</div>`;
 }
 
 function airStage() {
@@ -152,6 +173,7 @@ function renderRemote() {
       <button class="${mode === 'air' ? 'on' : ''}" data-act="setMode" data-v="air">${ICONS.gyro}<span>${t('modeAir')}</span></button>
     </div>
     <div class="modehint">${hint}</div>
+    ${mode === 'air' ? airNote() : ''}
 
     <div class="stage">${stage}</div>
 

@@ -428,6 +428,14 @@ public class Bridge {
                             lastEmit[0] = now; acc[0] = 0; acc[1] = 0;
                         }
                     }
+                    public void mode(int sensor) {
+                        try {
+                            JSONObject o = new JSONObject();
+                            o.put("t", "airMode");
+                            o.put("sensor", sensor == Motion.GYRO ? "gyro" : sensor == Motion.ROTVEC ? "rotation" : sensor == Motion.ACCEL ? "tilt" : "none");
+                            emit(o);
+                        } catch (Exception ignored) { }
+                    }
                     public void unavailable() { emitSimple("noGyro"); }
                 });
             }

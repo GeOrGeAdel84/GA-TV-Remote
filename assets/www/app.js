@@ -54,7 +54,8 @@ const Mock = {
       setTimeout(() => window.onNative(JSON.stringify({ t: 'now', app: 'youtube.leanback.v4', media: 'Bassem Youssef — El Bernameg', elapsed: 1320 })), 600);
       return 'ok';
     }
-    if (method === 'version') return '2.5 (14)';
+    if (method === 'version') return '2.7 (16)';
+    if (method === 'airStart') { setTimeout(() => window.onNative(JSON.stringify({ t: 'airMode', sensor: 'gyro' })), 80); return 'ok'; }
     if (method === 'forgetKey') { Mock.saved = (Mock.saved || []).map(d => { const c = Object.assign({}, d); delete c.clientKey; delete c.token; return c; }); return 'ok'; }
     if (method === 'key') return 'ok';
     if (method === 'wake' || method === 'powerOff') return 'ok';
@@ -160,6 +161,7 @@ window.onNative = function (raw) {
       updateNow();
       break;
     }
+    case 'airMode': S.airSensor = e.sensor || ''; if (S.screen === 'remote' && S.mode === 'air') render(); break;
     case 'noGyro':
       if (S.screen === 'remote') { toast(S.lang === 'ar' ? 'الموبايل ده مفيش فيه جيروسكوب — استخدم التاتش' : 'No gyroscope on this phone — use the touchpad', true); setMode('touch'); }
       break;
@@ -447,12 +449,6 @@ function bindActions() {
     if (act === 'askOverlay') {
       Bridge.call('requestOverlay', {});
       toast(S.lang === 'ar' ? 'فعّل «السماح بالعرض فوق التطبيقات» وبعدين ارجع' : 'Turn on "display over other apps", then come back');
-      return;
-    }
-    if (act === 'openLastSettings') {
-      const d = S.device || S.devices[0];
-      if (!d) { toast(S.lang === 'ar' ? 'مفيش تلفزيون محفوظ لسه' : 'No saved TV yet', true); return; }
-      S.device = d; S.brandId = d.brand; go('settings');
       return;
     }
     if (act === 'editDev') {
