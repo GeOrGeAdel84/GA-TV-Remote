@@ -19,7 +19,7 @@ function renderSettings() {
           <input id="devnamein" value="${esc(d.name || '')}" placeholder="${t('namePh')}" maxlength="40" spellcheck="false">
           <button class="go" data-act="saveName">${t('save')}</button>
         </div>
-        ${kv(ar ? 'الماركة' : 'Brand', esc(L(b.name) || d.brand || ''))}
+        ${kv(ar ? 'الماركة' : 'Brand', brandLogo(b, 'tiny') || esc(L(b.name) || d.brand || ''))}
         ${kv(ar ? 'الموديل' : 'Model', `<span class="dir-ltr">${esc(d.model || '—')}</span>`)}
         ${kv('IP', `<span class="dir-ltr num">${esc(d.ip || '—')}</span>`)}
         ${kv('MAC', d.mac ? `<span class="dir-ltr num">${esc(String(d.mac).toUpperCase())}</span>` : `<span class="dim">${ar ? 'مش معروف' : 'Unknown'}</span>`)}

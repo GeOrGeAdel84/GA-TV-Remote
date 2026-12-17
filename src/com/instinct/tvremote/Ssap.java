@@ -311,6 +311,21 @@ public class Ssap {
         return "";
     }
 
+    /** webOS has shipped `icon` as a plain path and, on some firmware, as an object holding it. */
+    private static String iconField(JSONObject a, String key) {
+        Object v = a.opt(key);
+        if (v == null) return "";
+        if (v instanceof JSONObject) {
+            JSONObject o = (JSONObject) v;
+            String s = o.optString("icon", "");
+            if (s.isEmpty()) s = o.optString("url", "");
+            if (s.isEmpty()) s = o.optString("path", "");
+            return s.trim();
+        }
+        String s = String.valueOf(v).trim();
+        return "null".equals(s) ? "" : s;
+    }
+
     public static class AppEntry {
         public String id, title, icon;
         AppEntry(String id, String title, String icon) { this.id = id; this.title = title; this.icon = icon; }
@@ -334,12 +349,10 @@ public class Ssap {
             if (a == null) continue;
             String id = a.optString("id", "");
             String title = a.optString("title", a.optString("name", id));
-            String icon = a.optString("icon", "");
-            if (icon.isEmpty()) icon = a.optString("largeIcon", "");
-            // webOS sometimes hands back a path rather than a URL; the TV serves it on port 3000.
-            if (!icon.isEmpty() && !icon.startsWith("http")) {
-                icon = icon.startsWith("/") ? "http://" + host + ":3000" + icon : "http://" + host + ":3000/" + icon;
-            }
+            String icon = iconField(a, "icon");
+            if (icon.isEmpty()) icon = iconField(a, "largeIcon");
+            // A path, a URL naming 127.0.0.1, or a full URL: all three mean the TV's own file server.
+            icon = Bridge.normalizeIconUrl(icon, host);
             if (id.isEmpty() || title.isEmpty()) continue;
             if (id.contains("com.webos.app.discovery") || id.contains("com.webos.app.livetv")) {
                 // keep Live TV, drop the LG dashboard tiles that are not apps

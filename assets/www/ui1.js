@@ -81,7 +81,11 @@ const T = {
   remove:   { ar: 'مسح', en: 'Remove' }
 };
 
-function t(key) { const e = T[key]; return e ? (e[S.lang] || e.en) : key; }
+function t(key) {
+  if (key === 'app' && S.appName) return S.appName;   /* from @string/app_name, one line to rename */
+  const e = T[key];
+  return e ? (e[S.lang] || e.en) : key;
+}
 
 /* ---------- state ---------- */
 const S = {
@@ -108,6 +112,23 @@ function brand(id) { return CATALOG.find(b => b.id === id); }
 function devById(id) { return S.devices.find(d => d.id === id); }
 function isRTL() { return S.lang === 'ar'; }
 function L(obj) { return obj ? (obj[S.lang] || obj.en) : ''; }
+
+/* Brand logos are bundled in assets/www/brands and read from the APK — never fetched at runtime.
+   Each one falls back to the brand's short text if the file is missing or the image fails. */
+const BRAND_LOGO = { lg: 1, samsung: 1, fresh: 1, toshiba: 1, hisense: 1, tcl: 1, sony: 1, xiaomi: 1, philips: 1 };
+
+function brandLogo(b, size) {
+  const id = b ? b.id : '';
+  const mono = esc((b && b.mono) || 'TV');
+  const alt = esc(b ? L(b.name) : 'TV');
+  if (!BRAND_LOGO[id]) return `<span class="blogo-fb on">${mono}</span>`;
+  return `<span class="blogowrap"><img class="blogo${size ? ' ' + size : ''} b-${esc(id)}" src="brands/${esc(id)}.svg" alt="${alt}" onerror="this.classList.add('miss')"><span class="blogo-fb">${mono}</span></span>`;
+}
+
+/* The build the app is running, read from the APK, so the header can never drift from it. */
+function verChip() {
+  return S.appVersionName ? `<span class="ver num dir-ltr">${esc(S.appVersionName)}</span>` : '';
+}
 
 function toast(msg, bad) {
   const n = el('toast');
@@ -139,7 +160,7 @@ function topBar(opts) {
     ${back}
     <div class="grow">
       ${opts.eyebrow ? `<div class="eyebrow">${esc(opts.eyebrow)}</div>` : ''}
-      <div class="title">${esc(opts.title)}</div>
+      <div class="titlerow"><div class="title">${esc(opts.title)}</div>${opts.ver ? verChip() : ''}</div>
       ${opts.sub ? `<div class="sub">${esc(opts.sub)}</div>` : ''}
     </div>
     ${opts.right || ''}
@@ -159,6 +180,7 @@ function renderCatalog() {
 
   const tvRow = (d) => `<div class="tvrow">
     <button class="tvopen" data-act="openDev" data-id="${esc(d.id)}">
+      <span class="tblogo">${brandLogo(brand(d.brand), 'tiny')}</span>
       <span class="dot ${(d.clientKey || d.token) ? 'paired' : ''}"></span>
       <span class="grow">
         <span class="dname">${esc(d.name || d.model)}</span>
@@ -183,14 +205,14 @@ function renderCatalog() {
     const n = b.years ? b.years.reduce((a, y) => a + y.models.length, 0) : b.series.reduce((a, s) => a + s.models.length, 0);
     return `<button class="brand" data-support="${b.support}" data-act="openBrand" data-id="${b.id}">
       <span class="cap">${b.support === 'full' ? t('full') : t('limited')}</span>
-      <span class="mono">${esc(b.mono)}</span>
+      <span class="blogoslot">${brandLogo(b, 'card')}</span>
       ${(b.mono || '').toUpperCase() === (L(b.name) || '').toUpperCase() ? '' : `<span class="bname">${esc(L(b.name))}</span>`}
       <span class="bmeta"><span class="num">${n}</span> ${t('models')} · <span class="dir-ltr">${esc(b.os)}</span></span>
     </button>`;
   }).join('');
 
   return `<div class="screen">
-    ${topBar({ eyebrow: t('appSub'), title: t('app'), right: `<button class="iconbtn sq" data-act="quickScan" aria-label="${ar ? 'ضيف تلفزيون' : 'Add a TV'}">${ICONS.plus}</button>${langSwitch()}` })}
+    ${topBar({ eyebrow: t('appSub'), title: t('app'), ver: true, right: `<button class="iconbtn sq" data-act="quickScan" aria-label="${ar ? 'ضيف تلفزيون' : 'Add a TV'}">${ICONS.plus}</button>${langSwitch()}` })}
     <div class="scroll">
       <div class="quickrow">
         <button class="btn accent" data-act="quickScan">${ICONS.wifi}<span>${ar ? 'دوّر على تلفزيونك على الشبكة' : 'Find your TV on the network'}</span></button>

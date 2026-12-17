@@ -151,10 +151,10 @@ function renderRemote() {
 
   return `<div class="screen"><div class="remote">
     <div class="rhead">
-      <div class="bchip">${esc(b.mono || 'TV')}</div>
+      <div class="bchip">${brandLogo(b, 'chip')}</div>
       <div class="who">
         <div class="dname">${esc(d.name || d.model)}</div>
-        <div class="dstat ${live ? 'live' : (r.connecting ? 'wait' : 'off')}"><span class="dot"></span>${state} · <span class="dir-ltr">${esc(d.model)}</span></div>
+        <div class="dstat ${live ? 'live' : (r.connecting ? 'wait' : 'off')}"><span class="dot"></span>${state} · <span class="dir-ltr">${esc(d.model)}</span>${verChip()}</div>
       </div>
       <button class="iconbtn sq gearbtn" data-act="openSettings" aria-label="${S.lang === 'ar' ? 'إعدادات التلفزيون' : 'TV settings'}">${ICONS.gear}</button>
       <button class="power ${live ? 'on' : ''}" data-act="${live ? 'powerOff' : 'wakeDev'}" aria-label="${t('poweroff')}">${ICONS.power}</button>

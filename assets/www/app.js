@@ -54,7 +54,9 @@ const Mock = {
       setTimeout(() => window.onNative(JSON.stringify({ t: 'now', app: 'youtube.leanback.v4', media: 'Bassem Youssef — El Bernameg', elapsed: 1320 })), 600);
       return 'ok';
     }
-    if (method === 'version') return '2.7 (16)';
+    if (method === 'appName') return 'GA TV Remote';
+    if (method === 'build') return '1.0.1|16';
+    if (method === 'version') return '1.0.1 (16)';
     if (method === 'airStart') { setTimeout(() => window.onNative(JSON.stringify({ t: 'airMode', sensor: 'gyro' })), 80); return 'ok'; }
     if (method === 'forgetKey') { Mock.saved = (Mock.saved || []).map(d => { const c = Object.assign({}, d); delete c.clientKey; delete c.token; return c; }); return 'ok'; }
     if (method === 'key') return 'ok';
@@ -581,6 +583,12 @@ function startPair(ip, name, model) {
   document.documentElement.lang = S.lang;
 
   try { S.appVersion = Bridge.call('version', {}) || ''; } catch (e) { S.appVersion = ''; }
+  try { S.appName = Bridge.call('appName', {}) || ''; } catch (e) { S.appName = ''; }
+  try {
+    const bv = String(Bridge.call('build', {}) || '').split('|');
+    S.appVersionName = bv[0] || '';
+  } catch (e) { S.appVersionName = ''; }
+  if (S.appName) document.title = S.appName;
   try { S.devices = JSON.parse(Bridge.call('devices', {}) || '[]'); } catch (e) { S.devices = []; }
   if (q.get('devices') === '1') {
     S.devices = [

@@ -48,8 +48,9 @@ function scanRow(d) {
   if (modelLine) lines.push(`<span class="fmeta dir-ltr">${esc(modelLine)}</span>`);
   if (netLine) lines.push(`<span class="fmeta dir-ltr">${esc(netLine)}</span>`);
   const mono = d.mono || (d.brand === 'lg' ? 'LG' : d.brand === 'samsung' ? 'SS' : 'TV');
+  const logo = brandLogo(brand(d.brand), 'tiny');
   return `<button class="found" data-act="pickFound" data-ip="${esc(d.ip)}">
-    <span class="ficon">${esc(mono)}</span>
+    <span class="ficon">${logo || esc(mono)}</span>
     <span class="grow">
       <span class="fname">${esc(d.name || d.model || d.ip)}</span>
       ${lines.join('')}

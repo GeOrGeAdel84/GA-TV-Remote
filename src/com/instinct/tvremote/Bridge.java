@@ -22,6 +22,8 @@ public class Bridge {
     private final Map<String, Ssap> ssap = new ConcurrentHashMap<>();
     private final Map<String, Tizen> tizen = new ConcurrentHashMap<>();
     private final Map<String, String> iconCache = new HashMap<>();
+    /** Icons are slow and optional; they get their own threads so they never delay a key press. */
+    private final ExecutorService iconPool = Executors.newFixedThreadPool(2);
 
     Bridge(MainActivity act, WebView web) {
         this.act = act;
@@ -38,6 +40,8 @@ public class Bridge {
         catch (Exception e) { a = new JSONObject(); }
 
         switch (method) {
+            case "appName": return act.getString(R.string.app_name);
+            case "build": return buildInfo();
             case "devices": return store.all();
             case "saveDevice": store.upsert(a.optJSONObject("device")); return "ok";
             case "deleteDevice": remove(a.optString("id")); return "ok";
@@ -553,7 +557,7 @@ public class Bridge {
             } catch (Exception ignored) { }
             for (final Ssap.AppEntry a : apps) {
                 if (a.icon == null || a.icon.isEmpty()) continue;
-                pool.execute(() -> {
+                iconPool.execute(() -> {
                     String data = iconData(a.icon, ip);
                     if (data == null || data.isEmpty()) return;
                     try {
@@ -602,33 +606,102 @@ public class Bridge {
         });
     }
 
+    /** The build the header label and settings both read, so neither can drift from the APK. */
+    private String buildInfo() {
+        try {
+            android.content.pm.PackageInfo pi =
+                act.getPackageManager().getPackageInfo(act.getPackageName(), 0);
+            return pi.versionName + "|" + pi.versionCode;
+        } catch (Exception e) {
+            return "|0";
+        }
+    }
+
     /**
-     * LG serves app icons from the TV itself (http(s) on port 3000/3001 with a self-signed
-     * certificate). Fetch the bytes and hand the UI a data URI so the row is one flat list.
+     * LG serves app icons from the TV itself, over plain HTTP on 3000 or HTTPS on 3001 with the
+     * set's self-signed certificate. The bytes come back as a data URI so the row stays one flat
+     * list and the WebView never has to reach the network for a picture.
      */
     private String iconData(String url, String tvIp) {
         if (url == null || url.isEmpty()) return "";
-        String u = url;
-        if (u.startsWith("/")) u = "http://" + tvIp + ":3000" + u;
-        u = u.replace("127.0.0.1", tvIp).replace("localhost", tvIp);
+        String u = normalizeIconUrl(url, tvIp);
+        if (u.isEmpty()) return "";
         synchronized (iconCache) {
             String hit = iconCache.get(u);
             if (hit != null) return hit;
         }
-        String[] tries = u.startsWith("https://")
-                ? new String[]{u, u.replace("https://", "http://").replace(":3001", ":3000")}
-                : new String[]{u, u.replace("http://", "https://").replace(":3000", ":3001")};
-        for (String t : tries) {
+        for (String t : iconCandidates(u)) {
             try {
-                byte[] b = Http.bytes(t, 3500);
-                if (b == null || b.length == 0 || b.length > 400000) continue;
-                String mime = t.endsWith(".jpg") || t.endsWith(".jpeg") ? "image/jpeg" : "image/png";
+                byte[] b = Http.bytes(t, tvIp, 3500);
+                if (b == null || b.length < 8 || b.length > 400000) continue;
+                String mime = sniffMime(b);
+                if (mime == null) continue;
                 String data = "data:" + mime + ";base64," + Base64.encodeToString(b, Base64.NO_WRAP);
                 synchronized (iconCache) { iconCache.put(u, data); }
                 return data;
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+                // the next candidate is the other scheme or the other port
+            }
         }
         return "";
+    }
+
+    /**
+     * A launch point's icon arrives as a full URL, as a path, or as a URL that names the TV as
+     * 127.0.0.1. All three mean "on the TV", so all three are pointed at the TV's address.
+     */
+    static String normalizeIconUrl(String raw, String tvIp) {
+        String u = raw == null ? "" : raw.trim();
+        if (u.isEmpty()) return "";
+        if (u.startsWith("//")) u = "http:" + u;
+        u = u.replace("//127.0.0.1", "//" + tvIp).replace("//localhost", "//" + tvIp);
+        if (u.startsWith("/")) return "http://" + tvIp + ":3000" + u;
+        if (!u.startsWith("http")) return "http://" + tvIp + ":3000/" + u;
+        return u;
+    }
+
+    /** webOS serves its own files on 3000 over HTTP and on 3001 over HTTPS; try the other one too. */
+    static String[] iconCandidates(String u) {
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        set.add(u);
+        if (u.startsWith("https://")) {
+            set.add(u.replaceFirst("^https://", "http://"));
+            set.add(withPort(u, 3000, "http"));
+            set.add(withPort(u, 3001, "https"));
+        } else {
+            set.add(u.replaceFirst("^http://", "https://"));
+            set.add(withPort(u, 3001, "https"));
+            set.add(withPort(u, 3000, "http"));
+        }
+        return set.toArray(new String[0]);
+    }
+
+    private static String withPort(String u, int port, String scheme) {
+        try {
+            java.net.URI uri = java.net.URI.create(u);
+            String path = uri.getRawPath();
+            if (path == null || path.isEmpty()) path = "/";
+            if (uri.getRawQuery() != null) path = path + "?" + uri.getRawQuery();
+            return scheme + "://" + uri.getHost() + ":" + port + path;
+        } catch (Exception e) {
+            return u;
+        }
+    }
+
+    /** What the bytes actually are. A wrong type here is a tile that never draws. */
+    static String sniffMime(byte[] b) {
+        if (b.length < 4) return null;
+        int b0 = b[0] & 0xff, b1 = b[1] & 0xff, b2 = b[2] & 0xff, b3 = b[3] & 0xff;
+        if (b0 == 0x89 && b1 == 0x50 && b2 == 0x4e && b3 == 0x47) return "image/png";
+        if (b0 == 0xff && b1 == 0xd8) return "image/jpeg";
+        if (b0 == 0x47 && b1 == 0x49 && b2 == 0x46) return "image/gif";
+        if (b0 == 0x42 && b1 == 0x4d) return "image/bmp";
+        if (b0 == 0x52 && b1 == 0x49 && b2 == 0x46 && b3 == 0x46 && b.length > 11
+                && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return "image/webp";
+        String head = new String(b, 0, Math.min(b.length, 300), java.nio.charset.StandardCharsets.UTF_8)
+                .trim().toLowerCase();
+        if (head.startsWith("<?xml") || head.startsWith("<svg") || head.contains("<svg")) return "image/svg+xml";
+        return null;
     }
 
     private void emitSimple(String type) {
