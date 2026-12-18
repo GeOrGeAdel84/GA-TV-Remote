@@ -1,4 +1,4 @@
-package com.instinct.tvremote;
+package ga.tvremote;
 
 import android.app.Notification;
 import android.app.NotificationChannel;

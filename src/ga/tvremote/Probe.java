@@ -1,4 +1,4 @@
-package com.instinct.tvremote;
+package ga.tvremote;
 
 import java.io.BufferedReader;
 import java.io.FileReader;

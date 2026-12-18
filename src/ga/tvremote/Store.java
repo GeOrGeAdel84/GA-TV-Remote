@@ -1,4 +1,4 @@
-package com.instinct.tvremote;
+package ga.tvremote;
 
 import android.content.Context;
 import android.content.SharedPreferences;

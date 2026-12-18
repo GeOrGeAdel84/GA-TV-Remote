@@ -17,16 +17,28 @@ function fmtElapsed(sec) {
 
 /**
  * The tile is the TV's own icon, downloaded from the TV by the native side and handed over as a
- * data URI. When the TV serves no icon for an app, the tile says so: a dashed placeholder with the
- * app's first letter. Nothing here draws a logo of its own.
+ * data URI. Until that icon arrives, or when the TV serves none for an app, the tile holds a plain
+ * neutral app glyph: no letter, no text. Nothing here draws a logo of its own.
  */
+const APP_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<rect x="3.4" y="3.4" width="7.2" height="7.2" rx="2.2"/><rect x="13.4" y="3.4" width="7.2" height="7.2" rx="2.2"/>'
+  + '<rect x="3.4" y="13.4" width="7.2" height="7.2" rx="2.2"/><rect x="13.4" y="13.4" width="7.2" height="7.2" rx="2.2"/>'
+  + '</svg>';
+
 function appTile(a) {
-  const initial = (a.title || '?').trim().charAt(0).toUpperCase();
-  const inner = a.icon ? `<img src="${a.icon}" alt="">` : `<span class="ph">${esc(initial)}</span>`;
+  /* no icon yet: a dashed placeholder with the app's own initial, so the row never shows a blank box */
+  const letter = String(a.title || '?').trim().charAt(0).toUpperCase();
+  const inner = a.icon ? `<img src="${a.icon}" alt="">` : `<span class="ph">${APP_GLYPH}<span class="phletter">${esc(letter)}</span></span>`;
   return `<button class="app${a.icon ? '' : ' noicon'}" data-act="launch" data-app="${esc(a.id)}">
     <span class="tile">${inner}</span>
     <span class="aname">${esc(a.title || '')}</span>
   </button>`;
+}
+
+/** True while any app in the row is still waiting for its icon. */
+function missingIcons(r) {
+  return !!(r && (r.apps || []).some(a => !a.icon));
 }
 
 /**
@@ -65,7 +77,7 @@ function dpadStage(r) {
         <button data-act="key" data-k="volup">${ICONS.plus}</button>
         <button data-act="key" data-k="voldown">${ICONS.minus}</button>
       </div>
-      <span class="lbl num">${r.volume == null ? '—' : volPct}</span>
+      <span class="lbl num" id="volnum">${r.volume == null ? '—' : volPct}</span>
     </div>
     <div class="dpad">
       <div class="ring"></div><div class="ring2"></div>
@@ -151,18 +163,19 @@ function renderRemote() {
 
   return `<div class="screen"><div class="remote">
     <div class="rhead">
-      <div class="bchip">${esc(b.mono || 'TV')}</div>
+      <div class="bchip">${brandLogo(b, 'chip')}</div>
       <div class="who">
-        <div class="dname">${esc(d.name || d.model)}</div>
-        <div class="dstat ${live ? 'live' : (r.connecting ? 'wait' : 'off')}"><span class="dot"></span>${state} · <span class="dir-ltr">${esc(d.model)}</span></div>
+        <div class="dname">${esc(S.appName || t('app'))}</div>
+        ${verChip() ? `<div class="verline">${verChip()}</div>` : ''}
+        <div class="dstat ${live ? 'live' : (r.connecting ? 'wait' : 'off')}"><span class="dot"></span>${esc(d.name || d.model)} · ${state}</div>
       </div>
-      <button class="iconbtn sq gearbtn" data-act="openSettings" aria-label="${S.lang === 'ar' ? 'إعدادات التلفزيون' : 'TV settings'}">${ICONS.gear}</button>
+      <button class="iconbtn sq menubtn" data-act="openMenu" aria-label="${S.lang === 'ar' ? 'القائمة' : 'Menu'}">${ICONS.menu}</button>
       <button class="power ${live ? 'on' : ''}" data-act="${live ? 'powerOff' : 'wakeDev'}" aria-label="${t('poweroff')}">${ICONS.power}</button>
     </div>
 
-    ${live ? '' : `<div class="banner"><span>${t('offline')}</span><button data-act="reconnect">${t('retryConn')}</button></div>`}
+    ${live || r.connecting ? '' : `<div class="banner"><span>${t('offline')}<span class="retryin" id="retryin"></span>${probeLine() ? `<span class="probeline">${probeLine()}</span>` : ''}${S.lastError ? `<span class="probeline">${esc(S.lastError)}</span>` : ''}</span><button data-act="reconnect">${t('retryConn')}</button></div>`}
 
-    <div class="rlabel"><span>${t('appsTitle')}</span></div>
+    <div class="rlabel"><span>${t('appsTitle')}</span>${missingIcons(r) ? `<button class="minibtn" data-act="reloadIcons">${S.lang === 'ar' ? 'حمّل الأيقونات الناقصة' : 'Load missing icons'}</button>` : ''}</div>
     <div class="apps">${apps}</div>
 
     ${nowCard(d, r)}
@@ -181,18 +194,35 @@ function renderRemote() {
       <button data-act="key" data-k="back"><span class="mir">${ICONS.back}</span><span>${t('back')}</span></button>
       <button data-act="key" data-k="home">${ICONS.home}<span>${t('home')}</span></button>
       <button data-act="key" data-k="menu">${ICONS.menu}<span>${t('menu')}</span></button>
-      <button data-act="key" data-k="mute">${ICONS.mute}<span>${t('mute')}</span></button>
+      <button id="mutekey" class="${r.muted ? 'on' : ''}" data-act="key" data-k="mute">${ICONS.mute}<span>${t('mute')}</span></button>
       <button data-act="key" data-k="exit" class="warnkey">${ICONS.source}<span>${t('src')}</span></button>
     </div>
 
     <div class="mediabar">
       <button data-act="key" data-k="rewind">${ICONS.rewind}<span>${t('kRew')}</span></button>
-      <button data-act="key" data-k="play">${ICONS.play}<span>${t('kPlay')}</span></button>
+      <button id="playkey" class="${r.playing ? 'on' : ''}" data-act="key" data-k="play">${ICONS.play}<span>${t('kPlay')}</span></button>
       <button data-act="key" data-k="pause">${ICONS.pause}<span>${t('kPause')}</span></button>
       <button data-act="key" data-k="ff">${ICONS.ff}<span>${t('kFF')}</span></button>
       <button data-act="key" data-k="info">${ICONS.info}<span>${t('kInfo')}</span></button>
     </div>
   </div></div>`;
+}
+
+/** One control for the two screens that no longer sit on the remote itself. */
+function menuSheet() {
+  const ar = S.lang === 'ar';
+  const live = S.remote.connected && S.device;
+  return `<div class="sheetwrap" data-act="closeMenu">
+    <div class="sheet" data-act="sheet">
+      ${live ? `<div class="sheetinfo">${ar ? 'متصل بـ' : 'Connected to'} <b>${esc(S.device.name || S.device.model || '')}</b></div>` : ''}
+      ${live ? `<button class="sheetrow danger" data-act="disconnect">${ICONS.power}<span>${ar ? 'قطع الاتصال' : 'Disconnect'}</span></button>` : ''}
+      <button class="sheetrow" data-act="menuDevices">${ICONS.tv}<span>${ar ? 'أجهزتي' : 'My devices'}</span></button>
+      <button class="sheetrow" data-act="menuSettings">${ICONS.gear}<span>${ar ? 'إعدادات' : 'Settings'}</span></button>
+      <button class="sheetrow" data-act="menuLog">${ICONS.info}<span>${ar ? 'سجل التشخيص' : 'Diagnostic log'}</span></button>
+      <button class="sheetrow" data-act="menuClearLog">${ICONS.trash}<span>${ar ? 'امسح السجل وابدأ من جديد' : 'Clear log and start clean'}</span></button>
+      <button class="sheetrow cancel" data-act="closeMenu">${ar ? 'إغلاق' : 'Close'}</button>
+    </div>
+  </div>`;
 }
 
 function renderLimitedRemote(d, b) {
