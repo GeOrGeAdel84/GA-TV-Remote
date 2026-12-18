@@ -1,4 +1,4 @@
-package com.instinct.tvremote;
+package ga.tvremote;
 
 /**
  * Gyro -> TV pointer, kept free of Android so it can be tested on its own.

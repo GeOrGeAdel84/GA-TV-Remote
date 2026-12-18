@@ -1,4 +1,4 @@
-package com.instinct.tvremote;
+package ga.tvremote;
 
 import android.util.Base64;
 import java.util.ArrayList;

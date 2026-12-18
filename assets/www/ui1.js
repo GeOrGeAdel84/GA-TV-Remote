@@ -13,7 +13,7 @@ const T = {
   found:    { ar: 'دوس على التلفزيون اللي عايزه', en: 'Tap the TV you want' },
   none:     { ar: 'مفيش تلفزيون رد. اتأكد إن الموبايل والتلفزيون على نفس الواي فاي، أو اكتب IP التلفزيون تحت.', en: 'No TV answered. Make sure the phone and the TV are on the same Wi-Fi, or type the TV IP below.' },
   rescan:   { ar: 'دوّر تاني', en: 'Scan again' },
-  manualIp: { ar: 'أو اكتب IP التلفزيون بنفسك', en: 'Or type the TV IP yourself' },
+  manualIp: { ar: 'التلفزيون مش ظاهر؟ اكتب عنوانه بنفسك', en: 'TV not showing up? Type its address yourself' },
   go:       { ar: 'اتصل', en: 'Go' },
   back:     { ar: 'رجوع', en: 'Back' },
   pairing:  { ar: 'بنتصل بالتلفزيون…', en: 'Connecting to the TV…' },
@@ -45,7 +45,7 @@ const T = {
   powerOnly:{ ar: 'الماركة دي لسه: تشغيل من الموبايل بس', en: 'This brand for now: power-on from the phone only' },
   powerOnlyBody:{ ar: 'بروتوكول الريموت للماركة دي مش متبني في النسخة الأولى. اللي شغال: أمر التشغيل عبر الواي فاي (Wake-on-LAN) لو عندك عنوان الـ MAC. إل جي وسامسونج فيهم ريموت كامل.', en: 'This brand\'s remote protocol is not in the first build. What works: wake-on-LAN if you have the MAC address. LG and Samsung have the full remote.' },
   savedOk:  { ar: 'التلفزيون اتضاف', en: 'TV added' },
-  ipBad:    { ar: 'اكتب IP صح، مثال 192.168.1.20', en: 'Enter a valid IP, e.g. 192.168.1.20' },
+  ipBad:    { ar: 'العنوان مش صح. اكتب زي 192.168.1.20 أو 192.168.1.20:3005', en: 'That address is not valid. Type it like 192.168.1.20 or 192.168.1.20:3005' },
   pinBad:   { ar: 'الرقم لازم ٤ لـ ٨ أرقام زي اللي على الشاشة', en: 'The code is 4 to 8 digits — type it as shown on the TV' },
   switchTv: { ar: 'تغيير التلفزيون', en: 'Switch TV' },
   pinTitle: { ar: 'اكتب الرقم اللي على الشاشة', en: 'Type the code on the TV' },
@@ -81,7 +81,11 @@ const T = {
   remove:   { ar: 'مسح', en: 'Remove' }
 };
 
-function t(key) { const e = T[key]; return e ? (e[S.lang] || e.en) : key; }
+function t(key) {
+  if (key === 'app' && S.appName) return S.appName;   /* from @string/app_name, one line to rename */
+  const e = T[key];
+  return e ? (e[S.lang] || e.en) : key;
+}
 
 /* ---------- state ---------- */
 const S = {
@@ -98,6 +102,10 @@ const S = {
   pair: { state: 'idle', prompt: false, pin: false, error: '', step: 1 },
   remote: { connected: false, volume: null, muted: false, app: null, apps: [], loadingApps: false, powered: true },
   busy: false,
+  menu: false,
+  auto: false,
+  autoSecs: 15,
+  macSearch: '',
   q: '',
   openYears: {}
 };
@@ -108,6 +116,23 @@ function brand(id) { return CATALOG.find(b => b.id === id); }
 function devById(id) { return S.devices.find(d => d.id === id); }
 function isRTL() { return S.lang === 'ar'; }
 function L(obj) { return obj ? (obj[S.lang] || obj.en) : ''; }
+
+/* Brand logos are bundled in assets/www/brands and read from the APK — never fetched at runtime.
+   Each one falls back to the brand's short text if the file is missing or the image fails. */
+const BRAND_LOGO = { lg: 1, samsung: 1, fresh: 1, toshiba: 1, hisense: 1, tcl: 1, sony: 1, xiaomi: 1, philips: 1 };
+
+function brandLogo(b, size) {
+  const id = b ? b.id : '';
+  const mono = esc((b && b.mono) || 'TV');
+  const alt = esc(b ? L(b.name) : 'TV');
+  if (!BRAND_LOGO[id]) return `<span class="blogo-fb on">${mono}</span>`;
+  return `<span class="blogowrap"><img class="blogo${size ? ' ' + size : ''} b-${esc(id)}" src="brands/${esc(id)}.svg" alt="${alt}" onerror="this.classList.add('miss')"><span class="blogo-fb">${mono}</span></span>`;
+}
+
+/* The build the app is running, read from the APK, so the header can never drift from it. */
+function verChip() {
+  return S.appVersionName ? `<span class="ver num dir-ltr">${esc(S.appVersionName)}</span>` : '';
+}
 
 function toast(msg, bad) {
   const n = el('toast');
@@ -133,16 +158,25 @@ function langSwitch() {
   </div>`;
 }
 
+function menuBtn() {
+  return `<button class="iconbtn sq" data-act="openMenu" aria-label="${S.lang === 'ar' ? 'القائمة' : 'Menu'}">${ICONS.menu}</button>`;
+}
+
+/**
+ * Every screen gets a way out at the start of its bar: back when it has somewhere to go back to,
+ * the menu otherwise. No screen can leave him with nothing to press.
+ */
 function topBar(opts) {
   const back = opts.back ? `<button class="iconbtn sq" data-act="back" aria-label="${t('back')}"><span class="mir">${ICONS.back}</span></button>` : '';
+  const menu = opts.nomenu ? '' : menuBtn();
   return `<div class="top">
-    ${back}
+    ${back || menu}
     <div class="grow">
       ${opts.eyebrow ? `<div class="eyebrow">${esc(opts.eyebrow)}</div>` : ''}
-      <div class="title">${esc(opts.title)}</div>
+      <div class="titlerow"><div class="title">${esc(opts.title)}</div>${opts.ver ? verChip() : ''}</div>
       ${opts.sub ? `<div class="sub">${esc(opts.sub)}</div>` : ''}
     </div>
-    ${opts.right || ''}
+    ${opts.right || ''}${back ? menu : ''}
   </div>`;
 }
 
@@ -159,11 +193,16 @@ function renderCatalog() {
 
   const tvRow = (d) => `<div class="tvrow">
     <button class="tvopen" data-act="openDev" data-id="${esc(d.id)}">
+      <span class="tblogo">${brandLogo(brand(d.brand), 'tiny')}</span>
       <span class="dot ${(d.clientKey || d.token) ? 'paired' : ''}"></span>
       <span class="grow">
         <span class="dname">${esc(d.name || d.model)}</span>
-        <span class="dmeta">${esc(d.model || '')} · <span class="dir-ltr">${esc(d.ip)}</span></span>
+        <span class="dmeta">${esc(d.model || '')} · <span class="dir-ltr">${esc(d.ip)}</span>${d.mac ? ` · <span class="dir-ltr num">${esc(d.mac)}</span>` : ''}</span>
       </span>
+      ${(() => { const st = connOf(d); return st === 'on'
+        ? `<span class="livechip">${ar ? 'متصل' : 'live'}</span>`
+        : st === 'wait' ? `<span class="livechip wait">${ar ? 'بيتصل' : 'connecting'}</span>`
+        : `<span class="livechip off">${ar ? 'مقفول' : 'off'}</span>`; })()}
     </button>
     <button class="tvedit" data-act="editDev" data-id="${esc(d.id)}" aria-label="${ar ? 'تعديل التلفزيون' : 'Edit this TV'}">${ICONS.pencil}</button>
   </div>`;
@@ -183,14 +222,14 @@ function renderCatalog() {
     const n = b.years ? b.years.reduce((a, y) => a + y.models.length, 0) : b.series.reduce((a, s) => a + s.models.length, 0);
     return `<button class="brand" data-support="${b.support}" data-act="openBrand" data-id="${b.id}">
       <span class="cap">${b.support === 'full' ? t('full') : t('limited')}</span>
-      <span class="mono">${esc(b.mono)}</span>
+      <span class="blogoslot">${brandLogo(b, 'card')}</span>
       ${(b.mono || '').toUpperCase() === (L(b.name) || '').toUpperCase() ? '' : `<span class="bname">${esc(L(b.name))}</span>`}
       <span class="bmeta"><span class="num">${n}</span> ${t('models')} · <span class="dir-ltr">${esc(b.os)}</span></span>
     </button>`;
   }).join('');
 
   return `<div class="screen">
-    ${topBar({ eyebrow: t('appSub'), title: t('app'), right: `<button class="iconbtn sq" data-act="quickScan" aria-label="${ar ? 'ضيف تلفزيون' : 'Add a TV'}">${ICONS.plus}</button>${langSwitch()}` })}
+    ${topBar({ eyebrow: t('appSub'), title: t('app'), sub: S.appVersionName, right: `<button class="iconbtn sq" data-act="quickScan" aria-label="${ar ? 'ضيف تلفزيون' : 'Add a TV'}">${ICONS.plus}</button>${langSwitch()}` })}
     <div class="scroll">
       <div class="quickrow">
         <button class="btn accent" data-act="quickScan">${ICONS.wifi}<span>${ar ? 'دوّر على تلفزيونك على الشبكة' : 'Find your TV on the network'}</span></button>
@@ -202,6 +241,7 @@ function renderCatalog() {
       <div class="brandgrid">${cards}</div>
       <div class="footnote">${t('foot')}</div>
     </div>
+    ${S.confirmSwitch ? switchSheet() : ''}
   </div>`;
 }
 

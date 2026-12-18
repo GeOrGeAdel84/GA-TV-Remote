@@ -252,8 +252,8 @@ body[dir="rtl"] .found .fmeta, body[dir="rtl"] .model .mmeta { text-align: end; 
 }
 .app:active .tile { transform: scale(.93); border-color: rgba(255,255,255,.22); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 .app .tile img { width: 42px; height: 42px; object-fit: contain; }
-.app .tile .ph { font-size: 19px; font-weight: 600; color: var(--muted); }
-.app.noicon .tile { border-style: dashed; border-color: rgba(255,255,255,.13); background: rgba(255,255,255,.025); }
+.app .tile .ph { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted-2); }
+.app .tile .ph svg { width: 26px; height: 26px; display: block; }
 .app .aname { display: block; font-size: 10px; color: var(--muted); margin-top: 8px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app.placeholder .tile { color: var(--muted-2); font-size: 9px; }
 
@@ -540,3 +540,170 @@ body[dir="rtl"] .tvgname { letter-spacing: 0; font-size: 12px; }
 .airwrap { height: 100%; min-height: 0; justify-content: center; }
 .airwrap .surface { flex: 1 1 auto; height: auto; min-height: 132px; max-height: 292px; }
 .airwrap .sens, .airwrap .clickbar { flex: none; }
+
+/* ---------- brand logos (bundled in assets/www/brands, never fetched) ---------- */
+.blogowrap { display: inline-flex; align-items: center; }
+.blogo {
+  display: block; width: auto; height: auto; max-width: 100%;
+  filter: brightness(0) invert(1); opacity: .94; object-fit: contain;
+}
+.blogo.b-xiaomi, .blogo.b-tcl { filter: none; }  /* the mi and TCL marks keep their own colour */
+.blogo.miss { display: none; }
+.blogo-fb { display: none; font-weight: 600; letter-spacing: -.01em; }
+.blogo-fb.on { display: inline; }
+.blogo.miss + .blogo-fb { display: inline; }
+.blogo.card { max-height: 24px; max-width: 100%; }
+.blogo.chip { max-height: 16px; max-width: 46px; }
+.blogo.hero { max-height: 34px; max-width: 70%; }
+.blogo.tiny { max-height: 12px; max-width: 30px; opacity: .82; }
+/* the card's capability badge sits at the top of the card, so the logo starts below it */
+.blogoslot { display: flex; align-items: center; height: 26px; margin-top: 26px; margin-bottom: 14px; }
+.rhead .bchip { width: auto; min-width: 40px; padding: 0 9px; }
+.blogoslot .blogo-fb { font-size: 24px; }
+.rhead .bchip .blogo-fb { font-size: 11.5px; color: var(--amber); }
+.tblogo .blogo-fb, .ficon .blogo-fb { font-size: 10px; color: var(--muted); }
+.tblogo { display: grid; place-items: center; width: 26px; flex: none; }
+.ver { font-size: 10.5px; color: var(--muted-2); letter-spacing: .02em; }
+.titlerow { display: flex; align-items: baseline; gap: 8px; }
+.rhead .dstat .ver { margin-inline-start: 4px; }
+
+/* ---------- 1.0.3: header, menu, mute state ---------- */
+.rhead .dname { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.rhead .dstat { font-size: 9.5px; margin-top: 2px; gap: 5px; }
+.rhead .dstat .ver { font-size: 9.5px; margin-inline-start: 3px; }
+.rhead .menubtn { width: 40px; height: 40px; border-radius: 13px; color: var(--muted); }
+.rhead .menubtn svg { width: 18px; height: 18px; }
+
+.keys button.on, .mediabar button.on { color: var(--rose); border-color: rgba(226,112,95,.45); background: rgba(226,112,95,.14); }
+.keys button.on svg, .mediabar button.on svg { color: var(--rose); }
+
+.sheetwrap {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end;
+  background: rgba(0,0,0,.55); animation: fade .16s ease-out;
+}
+.sheet {
+  width: 100%; padding: 14px 16px 22px; background: #14181A;
+  border-top: 1px solid var(--line); border-top-left-radius: 22px; border-top-right-radius: 22px;
+}
+.sheetrow {
+  width: 100%; display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+  padding: 16px 14px; border-radius: 14px; border: 1px solid var(--line); font-size: 15px; color: var(--ink);
+  background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); text-align: start;
+}
+.sheetrow svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.sheetrow:active { background: var(--panel-2); }
+.sheetrow.cancel { justify-content: center; border: 0; background: none; color: var(--muted); font-size: 14px; margin-bottom: 0; }
+
+/* the LG mark keeps its own colours: as a white silhouette the circle swallows the face.
+   Its wordmark is mid-grey, so it is lifted enough to read on the dark card without changing the hue. */
+.blogo.b-lg { filter: brightness(1.85); }
+
+/* ---------- diagnostic log screen ---------- */
+.logbar { display: flex; gap: 10px; padding: 12px var(--pad) 4px; }
+.logbar .btn { flex: 1; margin: 0; }
+.logbox {
+  margin: 12px var(--pad) 26px; padding: 12px 12px; border-radius: 14px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.03); color: var(--ink); font-size: 10.5px; line-height: 1.55;
+  font-family: ui-monospace, Menlo, Consolas, monospace; direction: ltr; text-align: left;
+  white-space: pre-wrap; word-break: break-word; max-height: 46vh; overflow: auto;
+}
+.card .chead .count { float: inline-end; color: var(--muted-2); font-size: 10.5px; }
+.minibtn {
+  padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(242,180,92,.4);
+  color: var(--amber); font-size: 11.5px; font-weight: 600; background: rgba(242,180,92,.1);
+}
+
+/* ---------- switching TVs ---------- */
+.sheetinfo { padding: 2px 6px 12px; font-size: 13px; color: var(--muted); }
+.sheetinfo b { color: var(--ink); font-weight: 600; }
+.sheetrow.danger { color: var(--rose); border-color: rgba(226,112,95,.35); background: rgba(226,112,95,.1); }
+.sheetrow.danger svg { color: var(--rose); }
+.livechip {
+  flex: none; font-size: 9px; letter-spacing: .04em; padding: 3px 7px; border-radius: 7px;
+  color: var(--mint); border: 1px solid rgba(126,216,176,.35); background: rgba(126,216,176,.1);
+}
+
+/* ---------- auto-reconnect countdown ---------- */
+.banner .retryin { display: block; margin-top: 3px; font-size: 10.5px; color: var(--muted-2); }
+
+/* ---------- 1.0.9: the version name sits beside the app name, never the build number ---------- */
+.rhead .namerow { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.rhead .namerow .dname { flex: 0 1 auto; min-width: 0; }
+.rhead .namerow .ver { flex: none; font-size: 11px; }
+
+/* 1.0.9: the version name sits under the app name, quiet, never the build number */
+.rhead .verline { margin-top: 1px; line-height: 1.15; }
+.rhead .verline .ver { font-size: 10px; color: var(--muted-2); }
+
+/* ---------- 1.1.0: the probe names the address and the try ---------- */
+.probeline { display: block; font-size: 10.5px; color: var(--muted-2); margin-top: 6px; text-align: center; line-height: 1.5; }
+.banner .probeline { text-align: start; margin-top: 3px; }
+.pairdetail { font-size: 9.5px; color: var(--muted-2); margin-top: 6px; padding: 0 22px; line-height: 1.5; }
+
+/* ---------- port scan ---------- */
+.rangebar { display: flex; align-items: center; gap: 10px; direction: ltr; }
+.rangebar input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--ink); font-size: 14px; text-align: center; }
+.rangebar .dash { color: var(--muted-2); }
+.scanprog .bar { height: 8px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; }
+.scanprog .bar span { display: block; height: 100%; background: var(--amber); transition: width .2s linear; }
+.scanprog .scanmeta { font-size: 11px; color: var(--muted-2); margin-top: 8px; }
+.portrow { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 14px; margin-bottom: 8px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--ink); text-align: start; }
+.portrow .pnum { font-size: 16px; font-weight: 600; color: var(--amber); min-width: 58px; }
+.portrow .grow { font-size: 11.5px; color: var(--muted-2); }
+
+/* ---------- the search depth switch and the network list ---------- */
+.depthrow { display: flex; gap: 8px; padding: 10px 0 4px; }
+.depthrow button { flex: 1; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--muted); font-size: 12px; }
+.depthrow button.on { color: #171A1C; background: var(--amber); border-color: transparent; font-weight: 600; }
+.netrow { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 13px; margin-bottom: 7px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--ink); text-align: start; }
+.netrow.tappable { border-color: rgba(242,180,92,.35); }
+.netrow .nip { font-size: 12.5px; color: var(--amber); min-width: 104px; }
+.netrow .nname { display: block; font-size: 12.5px; }
+.netrow .nmeta { display: block; font-size: 10px; color: var(--muted-2); margin-top: 2px; }
+.netrow .grow { min-width: 0; }
+.netrow .evid { unicode-bidi: plaintext; }
+.netrow .nwhy { display: block; font-size: 9.5px; color: var(--muted-2); opacity: .8; margin-top: 2px; unicode-bidi: plaintext; }
+.netrow.shut .nip { color: var(--muted-2); }
+.netrow.shut { background: rgba(255,255,255,.015); }
+.brandchip { display: inline-block; margin-inline-start: 6px; padding: 1px 6px; border-radius: 7px; font-size: 9px; color: #cfd6da; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); unicode-bidi: plaintext; }
+.brandchip.unk { color: var(--muted-2); border-style: dashed; background: transparent; }
+.tagchip { display: inline-block; margin-inline-start: 6px; padding: 1px 6px; border-radius: 7px; font-size: 9px; color: var(--amber); border: 1px solid rgba(242,180,92,.35); background: rgba(242,180,92,.08); }
+
+/* ---------- per-TV connection state ---------- */
+.livechip.wait { color: var(--amber); border-color: rgba(242,180,92,.4); background: rgba(242,180,92,.1); }
+.livechip.off { color: var(--muted-2); border-color: var(--line); background: transparent; }
+
+/* ---------- 1.1.4: a title ellipsizes at the END of its own text, not the start ----------
+   In an RTL layout the inherited direction clipped Latin titles on the left, so "Developer Mode"
+   read "…oper Mode". plaintext lets each string pick its own direction, and the cut lands at its
+   real end; Arabic titles still cut on the left, which is their end. */
+.app .aname,
+.dev .dname,
+.tvopen .dname,
+.rhead .dname,
+.found .fname,
+.model .mname,
+.netrow .nname,
+.portrow .grow,
+.cardnote,
+.sectionnote {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+/* ---------- 1.1.4: the whole app name, on two lines, from its first character ---------- */
+.app .aname {
+  white-space: normal;
+  overflow: hidden;
+  display: block;
+  max-height: 2.6em;
+  line-height: 1.3;
+  unicode-bidi: plaintext;
+  text-align: center;
+  word-break: break-word;
+}
+/* a tile with no icon yet is a visible placeholder, never an empty box */
+.app.noicon .tile { border-style: dashed; border-color: rgba(255,255,255,.14); }
+.app .tile .ph { opacity: .85; }
+.app .tile .ph { position: relative; }
+.app .tile .phletter { position: absolute; bottom: 4px; inset-inline-end: 6px; font-size: 9px; color: var(--muted-2); font-weight: 600; }
