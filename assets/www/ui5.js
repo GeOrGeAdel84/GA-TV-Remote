@@ -19,10 +19,11 @@ function renderSettings() {
           <input id="devnamein" value="${esc(d.name || '')}" placeholder="${t('namePh')}" maxlength="40" spellcheck="false">
           <button class="go" data-act="saveName">${t('save')}</button>
         </div>
-        ${kv(ar ? 'الماركة' : 'Brand', esc(L(b.name) || d.brand || ''))}
+        ${kv(ar ? 'الماركة' : 'Brand', brandLogo(b, 'tiny') || esc(L(b.name) || d.brand || ''))}
         ${kv(ar ? 'الموديل' : 'Model', `<span class="dir-ltr">${esc(d.model || '—')}</span>`)}
         ${kv('IP', `<span class="dir-ltr num">${esc(d.ip || '—')}</span>`)}
         ${kv('MAC', d.mac ? `<span class="dir-ltr num">${esc(String(d.mac).toUpperCase())}</span>` : `<span class="dim">${ar ? 'مش معروف' : 'Unknown'}</span>`)}
+        ${d.mac ? `<button class="actbtn" data-act="findByMac" data-mac="${esc(d.mac)}">${ICONS.link}<span><span>${ar ? 'دوّر عليه بالماك' : 'Find it by its MAC'}</span><span class="sub2">${ar ? 'لو الراوتر غيّر عنوانه، نلاقيه ونحدّث العنوان لوحده' : 'If the router moved it, find it and update the address quietly'}</span></span></button>` : ''}
         ${kv(ar ? 'النظام' : 'OS', `<span class="dir-ltr">${esc(d.os || b.os || '—')}</span>`)}
       </div>
 
@@ -61,6 +62,40 @@ function renderSettings() {
         </div>
       </div>
 
+      ${b.proto === 'webos' || b.proto === 'tizen' ? `<div class="card">
+        <div class="chead">${ar ? 'إعادة الاتصال' : 'Auto-reconnect'}</div>
+        <div class="row">
+          <span class="k">${ar ? 'يرجع يتصل لوحده' : 'Reconnect by itself'}</span>
+          <span class="v"><span class="seg">
+            <button class="${S.auto ? '' : 'on'}" data-act="auto" data-v="0">${ar ? 'إيقاف' : 'Off'}</button>
+            <button class="${S.auto ? 'on' : ''}" data-act="auto" data-v="1">${ar ? 'تشغيل' : 'On'}</button>
+          </span></span>
+        </div>
+        <div class="row">
+          <span class="k">${ar ? 'كل' : 'Every'}</span>
+          <span class="v"><span class="seg">
+            ${[0, 5, 15, 30, 60].map(sec => `<button class="${(S.autoSecs == null ? 15 : S.autoSecs) === sec ? 'on' : ''}" data-act="autosecs" data-v="${sec}">${sec === 0 ? (ar ? 'أبدًا' : 'Never') : sec + 's'}</button>`).join('')}
+          </span></span>
+        </div>
+        <div class="cardnote">${ar
+          ? 'لو الاتصال قطع لوحده، الريموت يرجع يتصل بعد المدة دي. أبدًا معناها مايحاولش خالص، وتسيب الاتصال مقفول عشان تربط تلفزيون تاني. ولو إنت اللي قطعت الاتصال، مش هيرجع لوحده في كل الأحوال.'
+          : 'If the connection drops by itself, the remote tries again after this delay. Never means it does not try at all and leaves the connection down, so you can pair another TV. If you disconnected it yourself, it never comes back on its own.'}</div>
+      </div>
+
+      </div>` : ''}
+
+      ${b.proto === 'webos' ? `<div class="card">
+        <div class="chead">${ar ? 'المنفذ' : 'Port'}</div>
+        <div class="namefield">
+          <input id="portin" inputmode="text" autocapitalize="off" autocorrect="off" autocomplete="off" maxlength="5" value="${esc(d.port ? String(d.port) : '')}" placeholder="3000 / 3001" spellcheck="false">
+          <button class="go" data-act="savePort">${t('save')}</button>
+        </div>
+        <div class="cardnote">${ar
+          ? 'سيبه فاضي والريموت يجرب المنافذ القياسية لوحده: 3001 بعدين 3000. لو التلفزيون على منفذ تاني، اكتبه هنا ويتحفظ مع التلفزيون ده ويتجرب الأول.'
+          : 'Leave it empty and the remote probes the standard ports itself: 3001, then 3000. If this TV answers on another port, type it here; it is remembered with this TV and tried first.'}</div>
+        <button class="actbtn" data-act="openPortScan">${ICONS.scan}<span><span>${ar ? 'افحص منافذ التلفزيون' : 'Scan the TV for open ports'}</span><span class="sub2">${ar ? 'يدور على المنافذ الفاتحة على العنوان ده وتختار واحد' : 'Finds the open ports on this address so you can pick one'}</span></span></button>
+      </div>` : ''}
+
       <div class="card">
         <div class="chead">${ar ? 'الاتصال' : 'Connection'}</div>
         <button class="actbtn" data-act="reconnect">${ICONS.link}<span><span>${ar ? 'اتصل تاني' : 'Reconnect'}</span><span class="sub2">${ar ? 'يفتح الاتصال ويقرأ التطبيقات واللي شغال' : 'Reopens the connection, the apps and now-playing'}</span></span></button>
@@ -77,7 +112,7 @@ function renderSettings() {
         ${S.overlay ? '' : `<button class="actbtn" data-act="askOverlay">${ICONS.link}<span><span>${ar ? 'اسمح بالفتح التلقائي' : 'Allow auto-launch'}</span><span class="sub2">${ar ? 'هيفتح إعدادات «العرض فوق التطبيقات»' : 'Opens the "display over other apps" setting'}</span></span></button>`}
       </div>
 
-      <div class="footnote">${ar ? 'الإصدار' : 'Version'} ${esc(S.appVersion || '—')} · com.instinct.tvremote</div>
+      <div class="footnote">${ar ? 'الإصدار' : 'Version'} ${esc(S.appVersion || '—')} · ga.tvremote</div>
     </div>
   </div>`;
 }

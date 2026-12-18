@@ -54,7 +54,28 @@ const Mock = {
       setTimeout(() => window.onNative(JSON.stringify({ t: 'now', app: 'youtube.leanback.v4', media: 'Bassem Youssef — El Bernameg', elapsed: 1320 })), 600);
       return 'ok';
     }
-    if (method === 'version') return '2.7 (16)';
+    if (method === 'appName') return 'GA TV Remote';
+    if (method === 'phoneModel') return 'samsung SM-G991B';
+    if (method === 'clearLog') { Mock.log = ['19:04:06  log cleared']; return 'ok'; }
+    if (method === 'log' && Mock.log) return JSON.stringify(Mock.log);
+    if (method === 'log') return JSON.stringify([
+      '18:41:02  open device Living room TV at 192.168.0.40 (webos, port auto)',
+      '18:41:02  connect wss://192.168.0.40:3001',
+      '18:41:07  failed wss://192.168.0.40:3001 :: no answer to register within 5s',
+      '18:41:07  connect ws://192.168.0.40:3000',
+      '18:41:12  failed ws://192.168.0.40:3000 :: No route to host',
+      '18:41:12  connect failed :: No route to host',
+      '18:41:12  rescan after failure',
+      '18:41:15  rescan found LG webOS TV - 49LH602V - 192.168.0.11',
+      '18:41:15  rescan found LG webOS TV - 43LF6500 - 192.168.0.40',
+      '18:41:26  open device Bedroom TV at 192.168.0.40 (webos, port 3005 set by hand)',
+      '18:41:26  connect wss://192.168.0.40:3005 (set by hand)',
+      '18:41:27  failed wss://192.168.0.40:3005 :: Connection refused',
+      '18:41:27  connect ws://192.168.0.40:3005 (set by hand)',
+      '18:41:29  registered on ws://192.168.0.40:3005'
+    ]);
+    if (method === 'build') return '1.0.6|21';
+    if (method === 'version') return '1.0.6';
     if (method === 'airStart') { setTimeout(() => window.onNative(JSON.stringify({ t: 'airMode', sensor: 'gyro' })), 80); return 'ok'; }
     if (method === 'forgetKey') { Mock.saved = (Mock.saved || []).map(d => { const c = Object.assign({}, d); delete c.clientKey; delete c.token; return c; }); return 'ok'; }
     if (method === 'key') return 'ok';
@@ -71,18 +92,35 @@ S.remote.nowMedia = '';
 S.remote.nowElapsed = 0;
 
 /* ---------- navigation ---------- */
-function go(screen) { S.screen = screen; render(); }
+function go(screen) { S.screen = screen; S.menu = false; clearReconnect(); render(); }
 
+/**
+ * One rule everywhere: back leads to the main screen, never into a dead end. Settings and the log
+ * return to the remote only when that is where he opened them from and a TV is still there.
+ */
 function back() {
+  if (S.menu) { S.menu = false; render(); return; }
   if (S.screen === 'name') { if (S.device) { go('remote'); afterOpen(); } else go('catalog'); return; }
-  if (S.screen === 'settings') { go('remote'); return; }
+  if (S.screen === 'settings') {
+    const to = S.settingsFrom === 'remote' && S.device ? 'remote' : 'catalog';
+    S.settingsFrom = null;
+    go(to);
+    return;
+  }
+  if (S.screen === 'log') {
+    const to = S.logFrom === 'remote' && S.device ? 'remote' : 'catalog';
+    S.logFrom = null;
+    go(to);
+    return;
+  }
   if (S.screen === 'remote') {
     if (S.airOn) { S.airOn = false; Bridge.call('airStop', {}); }
     go('catalog');
   }
-  else if (S.screen === 'brand') { S.brandId = null; go('catalog'); }
-  else if (S.screen === 'scan' || S.screen === 'pair') { go('connect'); }
-  else if (S.screen === 'connect') { go('brand'); }
+  else if (S.screen === 'brand' || S.screen === 'connect' || S.screen === 'scan' || S.screen === 'pair') {
+    S.brandId = null;
+    go('catalog');
+  }
   else { go('catalog'); }
 }
 
@@ -91,8 +129,13 @@ window.onNative = function (raw) {
   let e; try { e = JSON.parse(raw); } catch (err) { return; }
   switch (e.t) {
     case 'found': {
+      const moved = adoptAddress(e.device);
+      if (moved) {
+        if (S.screen === 'catalog' || S.screen === 'scan') render();
+        toast(S.lang === 'ar' ? 'التلفزيون لقيناه على عنوان جديد واتحدّث لوحده' : 'Found the TV on a new address and updated it');
+      }
       if (!S.found.some(d => d.ip === e.device.ip)) S.found.push(e.device);
-      if (S.screen === 'scan') render();
+      if (S.screen === 'scan' || S.screen === 'log') render();
       break;
     }
     case 'scanDone': S.scanning = false; if (S.screen === 'scan') render(); break;
@@ -127,24 +170,127 @@ window.onNative = function (raw) {
       break;
     }
     case 'pairError':
-      S.pair.state = 'error'; S.pair.error = e.message || '';
+      S.pair.state = 'error';
+      S.pair.error = probeFailText(e.message || '');
+      S.pair.detail = e.message || '';
       if (S.screen === 'pair') render();
-      else if (S.screen === 'remote') { S.remote.connected = false; render(); toast(e.message || t('pairFail'), true); }
+      else if (S.screen === 'remote') { S.remote.connected = false; render(); toast(S.pair.error || t('pairFail'), true); }
       break;
-    case 'connected':
-      S.remote.connected = true; S.remote.connecting = false; S.remote.powered = true;
-      if (S.screen === 'remote') render();
+    case 'netScan': {
+      S.net = {
+        running: !!e.running,
+        done: e.done || 0,
+        total: e.total || 254,
+        hosts: e.hosts || [],
+        reason: e.reason || '',
+        prefix: (S.net && S.net.prefix) || ''
+      };
+      S.scanning = false;
+      if (S.screen === 'scan') render();
       break;
-    case 'connectError':
-      S.remote.connecting = false;
-      S.remote.connected = false;
-      if (S.screen === 'remote') { render(); toast(e.message || t('pairFail'), true); }
+    }
+    case 'macFound': {
+      const known = deviceByMac(e.mac);
+      if (known) {
+        const changed = known.ip !== e.ip;
+        known.ip = e.ip || known.ip;
+        if (!known.mac) known.mac = e.mac;
+        if (!known.model && e.model) known.model = e.model;
+        Bridge.call('saveDevice', { device: known });
+        S.device = known;
+        S.brandId = known.brand;
+        S.macSearch = '';
+        go('remote');
+        afterOpen();
+        toast(changed
+          ? (S.lang === 'ar' ? 'لقيناه على عنوان جديد واتحدّث لوحده' : 'Found on a new address and updated quietly')
+          : (S.lang === 'ar' ? 'لقيناه — بنتصل' : 'Found it — connecting'));
+      } else if (e.ip) {
+        /* never seen before: take it as a new TV and pair */
+        startPairManual(e.ip, 0, '');
+      }
       break;
+    }
+    case 'macNotFound': {
+      toast(S.lang === 'ar'
+        ? 'مفيش تلفزيون بالماك ده على الشبكة دلوقتي'
+        : 'No TV with that MAC answered on the network', true);
+      break;
+    }
+    case 'portScan': {
+      S.ps = Object.assign({}, S.ps || {}, {
+        host: e.host || (S.ps && S.ps.host) || '',
+        done: e.done || 0,
+        total: e.total || 0,
+        open: e.open || [],
+        running: !!e.running,
+        reason: e.reason || ''
+      });
+      if (S.screen === 'portscan') render();
+      break;
+    }
+    case 'probe': {
+      if (e.id && S.device && e.id !== S.device.id) break;
+      const k = e.phase === 'failed' ? String(e.detail || '').split('|')[0] : '';
+      const sum = e.phase === 'failed' ? String(e.detail || '').split('|').slice(1).join('|') : '';
+      S.probe = { label: e.label || '', scheme: e.scheme || '', attempt: e.attempt || 0, phase: e.phase || '', kind: k, summary: sum };
+      if (S.screen === 'pair' || S.screen === 'remote') render();
+      break;
+    }
+    case 'connected': {
+      const active = !e.id || (S.device && e.id === S.device.id);
+      setConn(e.id, 'on');
+      if (active) {
+        S.remote.connected = true; S.remote.connecting = false; S.remote.powered = true;
+        S.probe = null; S.lastError = '';
+        clearReconnect();
+        S.userDisconnected = false;
+      }
+      if (S.screen === 'remote' || S.screen === 'catalog' || S.screen === 'scan') render();
+      break;
+    }
+    case 'connectError': {
+      const active = !e.id || (S.device && e.id === S.device.id);
+      setConn(e.id, 'off');
+      if (active) {
+        S.remote.connecting = false;
+        S.remote.connected = false;
+        S.lastError = probeFailText(e.message || '');
+        if (S.screen === 'remote') { render(); toast(S.lastError || t('pairFail'), true); }
+        scheduleReconnect();
+      } else {
+        scheduleReconnectFor(e.id);
+      }
+      break;
+    }
     case 'disconnected':
+      setConn(e.id, 'off');
+      if (e.id && S.device && e.id !== S.device.id) { scheduleReconnectFor(e.id); if (S.screen === 'catalog' || S.screen === 'scan') render(); break; }
       S.remote.connected = false;
+      if (S.screen === 'pair' && S.pair.state !== 'error') {
+        /* the code on the TV is gone with the socket: say the connection dropped, do not re-register */
+        S.pair.state = 'error';
+        S.pair.error = S.lang === 'ar' ? 'الاتصال قفل والتلفزيون كان مستني الرقم' : 'The connection dropped while the TV was waiting for the code';
+        S.pair.detail = 'socket closed';
+        render();
+        break;
+      }
+      if (S.ignoreNextDisconnect) { S.ignoreNextDisconnect = false; if (S.screen === 'remote') render(); break; }
       if (S.screen === 'remote') render();
+      scheduleReconnect();
       break;
+    /* A request this TV does not implement. The session is fine: say it once, quietly, and go on. */
+    case 'warn': {
+      const key = e.uri || e.message || 'warn';
+      S.warned = S.warned || {};
+      if (S.warned[key]) break;
+      S.warned[key] = 1;
+      const short = String(e.uri || e.message || '').replace(/^ssap:\/\//, '');
+      if (short) toast((S.lang === 'ar' ? 'التلفزيون مش بيدعم: ' : 'Not supported by this TV: ') + short);
+      break;
+    }
     case 'apps':
+      if (e.id && S.device && e.id !== S.device.id) break;   /* another TV's apps stay out of this one */
       S.remote.apps = e.list || []; S.remote.loadingApps = false;
       if (S.screen === 'remote') render();
       break;
@@ -152,9 +298,15 @@ window.onNative = function (raw) {
       const a = (S.remote.apps || []).find(x => x.id === e.id);
       if (a) a.icon = e.icon || '';
       if (e.icon && S.screen === 'remote') patchTile(e.id, e.icon);
+      /* once nothing is missing, the "load missing icons" button has nothing left to do */
+      if (S.screen === 'remote' && !missingIcons(S.remote)) {
+        const btn = document.querySelector('[data-act="reloadIcons"]');
+        if (btn) btn.remove();
+      }
       break;
     }
     case 'now': {
+      if (e.id && S.device && e.id !== S.device.id) break;
       S.remote.nowApp = e.app || '';
       S.remote.nowMedia = e.media || '';
       S.remote.nowElapsed = e.elapsed || 0;
@@ -166,6 +318,7 @@ window.onNative = function (raw) {
       if (S.screen === 'remote') { toast(S.lang === 'ar' ? 'الموبايل ده مفيش فيه جيروسكوب — استخدم التاتش' : 'No gyroscope on this phone — use the touchpad', true); setMode('touch'); }
       break;
     case 'app': {
+      if (e.id && S.device && e.id !== S.device.id) break;
       S.remote.app = e.app || null;
       const a = (S.remote.apps || []).find(x => x.id === e.app);
       const n = document.querySelector('.readout .appname');
@@ -173,8 +326,9 @@ window.onNative = function (raw) {
       break;
     }
     case 'volume':
+      if (e.id && S.device && e.id !== S.device.id) break;
       S.remote.volume = e.volume; S.remote.muted = !!e.muted;
-      if (S.screen === 'remote') render();
+      if (S.screen === 'remote') patchVolume();   /* in place: a re-render here flickered the whole screen */
       break;
     case 'power':
       S.remote.powered = !!e.on;
@@ -182,12 +336,234 @@ window.onNative = function (raw) {
       if (S.screen === 'remote') render();
       break;
     case 'toast': toast(e.message || '', !!e.bad); break;
+    /* the native log line, appended where it stands so the screen never re-renders under it */
+    case 'log': {
+      S.logLines = S.logLines || [];
+      S.logLines.push(e.line || '');
+      if (S.logLines.length > 400) S.logLines.shift();
+      const box = document.getElementById('logbox');
+      if (box && S.screen === 'log') { box.textContent = S.logLines.join('\n'); box.scrollTop = box.scrollHeight; }
+      break;
+    }
   }
 };
+
+/** Every saved TV keeps its own connection state: on, wait, off. */
+function setConn(id, state) {
+  if (!id) return;
+  S.conn = S.conn || {};
+  S.conn[id] = state;
+}
+
+function connOf(d) {
+  if (!d) return 'off';
+  if (S.device && d.id === S.device.id && S.remote.connected) return 'on';
+  return (S.conn && S.conn[d.id]) || 'off';
+}
+
+/**
+ * Retry only after a drop the user did not ask for, and only when the setting is on. A disconnect
+ * he performed himself sets userDisconnected and is never retried.
+ */
+function scheduleReconnect() {
+  clearReconnect();
+  if (!S.auto || !(S.autoSecs > 0) || S.userDisconnected || !S.device) return;
+  if (S.screen !== 'remote') return;
+  S.retryAt = Date.now() + S.autoSecs * 1000;
+  S.retryTimer = setInterval(tickReconnect, 1000);
+  tickReconnect();
+}
+
+function tickReconnect() {
+  if (!S.retryAt) return;
+  const left = Math.max(0, Math.ceil((S.retryAt - Date.now()) / 1000));
+  const n = document.getElementById('retryin');
+  if (n) {
+    n.textContent = left > 0
+      ? (S.lang === 'ar' ? `هيحاول تاني بعد ${left} ثانية` : `Retrying in ${left}s`)
+      : (S.lang === 'ar' ? 'بيحاول…' : 'Retrying…');
+  }
+  if (left <= 0) {
+    clearReconnect();
+    if (S.screen === 'remote' && S.device) afterOpen();
+  }
+}
+
+/** One retry timer per TV: a background set that dropped comes back without touching the others. */
+function scheduleReconnectFor(id) {
+  if (!id || !S.auto || !(S.autoSecs > 0)) return;
+  if (!S.devices.some(d => d.id === id)) return;
+  S.retryTimers = S.retryTimers || {};
+  if (S.retryTimers[id]) return;
+  setConn(id, 'wait');
+  S.retryTimers[id] = setTimeout(() => {
+    delete S.retryTimers[id];
+    if (!S.auto || !(S.autoSecs > 0)) return;
+    Bridge.call('connect', { id: id });
+  }, S.autoSecs * 1000);
+}
+
+function clearReconnect() {
+  if (S.retryTimer) { clearInterval(S.retryTimer); S.retryTimer = null; }
+  S.retryAt = 0;
+}
+
+function openDevice(d) {
+  S.device = d; S.brandId = d.brand; S.fromScan = false;
+  S.userDisconnected = false;
+  clearReconnect();
+  try { localStorage.setItem('lastDevice', d.id); } catch (e) { }
+  go('remote');
+  /* the other TVs stay connected: switching is just choosing which one gets the commands */
+  const state = connOf(d);
+  S.remote = { connected: state === 'on', connecting: state !== 'on', volume: null, muted: false, app: null, apps: [], loadingApps: true, powered: true };
+  render();
+  if (state !== 'on') afterOpen();
+}
+
+/** Two taps: the first picks the other TV, this sheet is the confirmation. */
+function switchSheet() {
+  const ar = S.lang === 'ar';
+  const to = devById(S.confirmSwitch);
+  const from = S.device;
+  const nm = x => esc(x ? (x.name || x.model || '') : '');
+  return `<div class="sheetwrap" data-act="closeSwitch">
+    <div class="sheet" data-act="sheet">
+      <div class="sheetinfo">${ar ? 'التبديل من' : 'Switch from'} <b>${nm(from)}</b> ${ar ? 'إلى' : 'to'} <b>${nm(to)}</b></div>
+      <button class="sheetrow" data-act="switchNow">${ar ? 'بدّل على التلفزيون ده' : 'Switch to this TV'}</button>
+      <button class="sheetrow cancel" data-act="closeSwitch">${ar ? 'إلغاء' : 'Cancel'}</button>
+    </div>
+  </div>`;
+}
+
+/**
+ * A set that opens the socket and then says nothing is a different fault from one that refuses the
+ * connection. The screen says which happened instead of one vague failure.
+ */
+function probeFailText(raw) {
+  const ar = S.lang === 'ar';
+  const k = (S.probe && S.probe.kind) || '';
+  if (k === 'noanswer') return ar ? 'التلفزيون فتح الاتصال بس مردّش على المحاولات' : 'The TV opened the connection but never answered';
+  if (k === 'refused') return ar ? 'التلفزيون رفض الاتصال على العنوان ده' : 'The TV refused the connection at that address';
+  if (k === 'mixed') return ar ? 'منفذ فتح ومردّش، والتاني رفض الاتصال' : 'One port opened and stayed silent, the other refused';
+  if (k === 'unreachable') return ar ? 'مش قادر أفتح اتصال بالعنوان ده' : 'Could not open a connection to that address';
+  return raw || (ar ? 'مش قادر أوصل للتلفزيون' : 'Could not reach the TV');
+}
+
+/** The line naming the address, the port and the try running right now. */
+function probeLine() {
+  const p = S.probe;
+  if (!p) return '';
+  const ar = S.lang === 'ar';
+  const lab = `<span class="dir-ltr num">${esc(p.label || '')}</span>`;
+  if (p.phase === 'connecting') return ar ? `بيوصل على ${lab}…` : `Reaching ${lab}…`;
+  if (p.phase === 'waiting') return ar ? `مستني رد من ${lab} · محاولة ${p.attempt}` : `Waiting for ${lab} · try ${p.attempt}`;
+  if (p.phase === 'refused') return ar ? `${lab} رفض الاتصال — بيجرب اللي بعده` : `${lab} refused — trying the next`;
+  if (p.phase === 'noanswer') return ar ? `${lab} فتح الاتصال ومردّش — بيجرب اللي بعده` : `${lab} opened but never answered — trying the next`;
+  if (p.phase === 'unreachable') return ar ? `${lab} مش راضي يفتح — بيجرب اللي بعده` : `${lab} could not be reached — trying the next`;
+  if (p.phase === 'prompt') return ar ? `${lab} بيستنى الرقم — الرقم صالح 60 ثانية` : `${lab} waiting for the code — valid for 60 seconds`;
+  if (p.phase === 'refresh') return ar ? `الرقم اللي على الشاشة اتجدد — اكتب اللي ظاهر دلوقتي` : `The code on the TV was refreshed — type the one showing now`;
+  if (p.phase === 'retry') return ar ? `${lab} مفيش رد لسه — بيبعت الطلب تاني` : `${lab} no reply yet — sending the request again`;
+  if (p.phase === 'ok') return ar ? `اتصل على ${lab}` : `Connected on ${lab}`;
+  return '';
+}
+
+/* A redraw must never eat a code he is halfway through typing. */
+document.addEventListener('input', function (ev) {
+  if (ev.target && ev.target.id === 'pinin') S.pair.typed = ev.target.value;
+});
+
+/**
+ * However he writes the address: 192.168.0.40, 192.168.0.40:3005, ws://192.168.0.40,
+ * wss://192.168.0.40:3005/, living-room.local. Returns {host, port, scheme} or null.
+ */
+function parseAddress(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return null;
+  let scheme = '';
+  const m = s.match(/^(wss|ws|https|http|ssap):\/\//i);
+  if (m) {
+    const sch = m[1].toLowerCase();
+    scheme = (sch === 'ws' || sch === 'http') ? 'ws' : 'wss';
+    s = s.slice(m[0].length);
+  }
+  s = s.replace(/[/?#].*$/, '');
+  let port = 0;
+  const mPort = s.match(/^(.*):(\d{1,5})$/);
+  if (mPort) {
+    const p = parseInt(mPort[2], 10);
+    if (p >= 1 && p <= 65535) { port = p; s = mPort[1]; }
+  }
+  s = s.replace(/^\[|\]$/g, '').trim();
+  if (!s) return null;
+  const isV4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split('.').every(o => +o <= 255);
+  const isV6 = /^[0-9a-f:]+$/i.test(s) && s.indexOf(':') >= 0;
+  const isHost = /^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/i.test(s);
+  // four dotted numbers are an IPv4 address or nothing: 999.1.1.1 is not a hostname
+  if (/^\d+(\.\d+){3}$/.test(s) && !isV4) return null;
+  if (!isV4 && !isV6 && !isHost) return null;
+  return { host: s, port: port, scheme: scheme };
+}
+
+/** Same shape the phone stores: uppercase, colon separated. */
+function normalizeMac(raw) {
+  const hex = String(raw || '').toUpperCase().replace(/[^0-9A-F]/g, '');
+  if (hex.length !== 12) return '';
+  return hex.match(/.{2}/g).join(':');
+}
+
+function deviceByMac(mac) {
+  const want = normalizeMac(mac);
+  if (!want) return null;
+  return (S.devices || []).find(d => normalizeMac(d.mac) === want) || null;
+}
+
+/**
+ * A TV that answered on a new address is the same TV: its MAC says so. Follow it and update the
+ * saved address quietly, so he never types an IP again because the router moved it.
+ */
+function adoptAddress(d) {
+  const mac = normalizeMac(d.mac || (d.device && d.device.mac));
+  if (!mac) return false;
+  const known = deviceByMac(mac);
+  if (!known) return false;
+  const ip = d.ip || (d.device && d.device.ip) || '';
+  if (ip && known.ip !== ip) {
+    const old = known.ip;
+    known.ip = ip;
+    if (!known.mac) known.mac = mac;
+    Bridge.call('saveDevice', { device: known });
+    if (S.device && S.device.id === known.id) S.device.ip = ip;
+    S.logLines = (S.logLines || []).concat(['address for ' + mac + ': ' + old + ' -> ' + ip]);
+    return true;
+  }
+  return false;
+}
+
+/** "1000-9999", "1000 9999", or two fields holding 1000 and 9999. */
+function parseRange(a, b) {
+  const nums = (((a || '') + ' ' + (b || '')).match(/\d{1,5}/g)) || [];
+  if (!nums.length) return null;
+  let from = parseInt(nums[0], 10);
+  let to = nums.length > 1 ? parseInt(nums[1], 10) : from;
+  if (to < from) { const t = from; from = to; to = t; }
+  if (from < 1 || to > 65535) return null;
+  return { from: from, to: to };
+}
+
+function openLog() {
+  if (S.screen !== 'log') S.logFrom = S.screen;
+  S.menu = false;
+  try { S.logLines = JSON.parse(Bridge.call('log', {}) || '[]'); } catch (e) { S.logLines = []; }
+  try { S.phoneModel = Bridge.call('phoneModel', {}) || ''; } catch (e) { S.phoneModel = ''; }
+  go('log');
+  if (!(S.found || []).length) Bridge.call('scan', { proto: '' });
+}
 
 function afterOpen() {
   const d = S.device;
   if (!d) return;
+  S.probe = null; S.lastError = '';
   S.remote = { connected: false, connecting: true, volume: null, muted: false, app: null, apps: [], loadingApps: true, powered: true };
   if (S.screen === 'remote') render();
   Bridge.call('connect', { id: d.id });
@@ -207,12 +583,29 @@ function render() {
     : S.screen === 'pair' ? renderPair()
     : S.screen === 'settings' ? renderSettings()
     : S.screen === 'name' ? renderName()
+    : S.screen === 'portscan' ? renderPortScan()
+    : S.screen === 'log' ? renderLog()
     : renderRemote();
-  el('app').innerHTML = v;
+  /* the menu is app-wide: it opens over whatever screen he is on, connected or not */
+  el('app').innerHTML = v + (S.menu ? menuSheet() : '');
   const nextScroll = document.querySelector('.scroll');
   if (nextScroll && keepTop) {
     nextScroll.scrollTop = keepTop;
   }
+}
+
+/** Volume and mute are written where they stand, so a step never reflows the screen. */
+function patchTransport() {
+  const p = document.getElementById('playkey');
+  if (p) p.classList.toggle('on', !!S.remote.playing);
+}
+
+function patchVolume() {
+  const r = S.remote;
+  const n = document.getElementById('volnum');
+  if (n) n.textContent = r.volume == null ? '—' : Math.max(0, Math.min(100, r.volume));
+  const m = document.getElementById('mutekey');
+  if (m) m.classList.toggle('on', !!r.muted);
 }
 
 function updateNow() {
@@ -352,9 +745,38 @@ function bindActions() {
       Bridge.call('scan', { proto: '' });
       return;
     }
+    if (act === 'netDepth') {
+      S.netTvOnly = n.dataset.v !== 'all';
+      try { localStorage.setItem('netTvOnly', S.netTvOnly ? '1' : '0'); } catch (e) { }
+      render();
+      return;
+    }
+    if (act === 'netCancel') {
+      Bridge.call('netScanCancel', {});
+      S.net = Object.assign({}, S.net || {}, { running: false });
+      render();
+      return;
+    }
+    if (act === 'pickFoundIp') {
+      const ip = n.dataset.ip;
+      const f = (S.found || []).find(x => x.ip === ip);
+      if (f) { startPairFound(f); return; }
+      const h = ((S.net && S.net.hosts) || []).find(x => x.ip === ip);
+      startPairManual(ip, 0, '');
+      return;
+    }
     if (act === 'startScan') {
-      S.found = []; S.scanning = true; go('scan');
-      Bridge.call('scan', { proto: b ? b.proto : '' });
+      S.found = []; S.scanning = S.netTvOnly !== false;
+      go('scan');
+      if (S.netTvOnly === false) {
+        let prefix = '';
+        try { prefix = (JSON.parse(Bridge.call('netInfo', {}) || '{}').prefix) || ''; } catch (e) { prefix = ''; }
+        S.net = { running: true, done: 0, total: 254, hosts: [], reason: '', prefix: prefix };
+        render();
+        Bridge.call('netScan', { prefix: prefix });
+      } else {
+        Bridge.call('scan', { proto: b ? b.proto : '' });
+      }
       return;
     }
     if (act === 'pickFound') {
@@ -369,28 +791,55 @@ function bindActions() {
     }
     if (act === 'openCatalog') { S.brandId = null; go('catalog'); return; }
     if (act === 'manualIp') {
-      const v = (el('ipin') || {}).value || '';
-      const ip = v.trim();
-      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { toast(t('ipBad'), true); return; }
-      startPair(ip, '', '');
+      const raw = (((el('ipin') || {}).value) || '').trim();
+      S.manualIp = raw;
+      const a = parseAddress(raw);
+      if (!a) { toast(t('ipBad'), true); return; }
+      startPairManual(a.host, a.port, a.scheme);
+      return;
+    }
+    if (act === 'clearLog') {
+      Bridge.call('clearLog', {});
+      try { S.logLines = JSON.parse(Bridge.call('log', {}) || '[]'); } catch (e) { S.logLines = []; }
+      toast(S.lang === 'ar' ? 'السجل اتمسح' : 'Log cleared');
+      render();
+      return;
+    }
+    if (act === 'menuClearLog') {
+      Bridge.call('clearLog', {});
+      S.menu = false;
+      toast(S.lang === 'ar' ? 'السجل اتمسح — ابدأ تجربة نضيفة' : 'Log cleared — start a clean test');
+      render();
       return;
     }
     if (act === 'submitPin') {
       const pin = (((el('pinin') || {}).value || '') + '').replace(/[^0-9]/g, '');
       if (pin.length < 4 || pin.length > 8) { toast(t('pinBad'), true); return; }
       S.pair.state = 'checking';
+      S.pair.typed = pin;
       render();
       Bridge.call('submitPin', { id: S.device ? S.device.id : '', pin: pin });
       return;
     }
-    if (act === 'cancelPair') { back(); return; }
+    if (act === 'cancelPair') {
+      if (S.device) Bridge.call('disconnect', { id: S.device.id, why: 'user' });
+      S.pair.typed = '';
+      back();
+      return;
+    }
     if (act === 'retryPair') {
       S.pair = { state: 'idle', prompt: false, pin: false, error: '', step: 1 };
-      render(); startPair(S.pendingIp || '', S.pendingName || '', S.pendingModel || '');
+      render();
+      /* a typed address keeps its port and its manual flag on every retry */
+      if (S.device && S.device.manual) { startPairManual(S.pendingIp || S.device.ip, S.device.port || 0); return; }
+      startPair(S.pendingIp || '', S.pendingName || '', S.pendingModel || '');
       return;
     }
     if (act === 'key') {
       const k = n.dataset.k;
+      /* play and pause carry a state: the bar lights whichever one is on */
+      if (k === 'play') { S.remote.playing = true; patchTransport(); }
+      else if (k === 'pause' || k === 'stop') { S.remote.playing = false; patchTransport(); }
       try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { }
       if (!S.remote.connected) { toast(t('offline'), true); return; }
       if (k === 'mute') { Bridge.call('setMute', { id: S.device.id, muted: !S.remote.muted }); }
@@ -440,12 +889,158 @@ function bindActions() {
     if (act === 'toBrand') { go('brand'); return; }
     if (act === 'openDev') {
       const d = devById(id); if (!d) return;
-      S.device = d; S.brandId = d.brand; S.fromScan = false;
-      try { localStorage.setItem('lastDevice', d.id); } catch (e) { }
-      go('remote'); afterOpen();
+      /* another TV is live: ask once, then the second tap closes it and opens this one */
+      if (S.remote.connected && S.device && S.device.id !== d.id) {
+        S.confirmSwitch = d.id;
+        render();
+        return;
+      }
+      openDevice(d);
       return;
     }
-    if (act === 'openSettings') { S.overlay = String(Bridge.call('overlayState', {})) === 'yes'; go('settings'); return; }
+    if (act === 'closeSwitch') { S.confirmSwitch = null; render(); return; }
+    if (act === 'auto') {
+      S.auto = n.dataset.v === '1';
+      try { localStorage.setItem('autoReconnect', S.auto ? '1' : '0'); } catch (e) { }
+      render();
+      return;
+    }
+    if (act === 'autosecs') {
+      const secs = parseInt(n.dataset.v, 10);
+      S.autoSecs = isNaN(secs) || secs < 0 ? 15 : secs;
+      try { localStorage.setItem('reconnectSecs', String(S.autoSecs)); } catch (e) { }
+      render();
+      return;
+    }
+    if (act === 'savePort') {
+      const raw = (((el('portin') || {}).value || '') + '').trim();
+      const digits = (raw.match(/\d+/g) || []).join('');
+      const port = digits ? parseInt(digits, 10) : 0;
+      if (raw && (!port || port < 1 || port > 65535)) {
+        toast(S.lang === 'ar' ? 'منفذ مش صح — من 1 لـ 65535' : 'That port is not valid — 1 to 65535', true);
+        return;
+      }
+      S.device.port = port || 0;
+      Bridge.call('saveDevice', { device: S.device });
+      toast(S.lang === 'ar' ? 'المنفذ اتحفظ مع التلفزيون' : 'Port saved with this TV');
+      render();
+      return;
+    }
+    if (act === 'switchNow') {
+      const to = devById(S.confirmSwitch);
+      S.confirmSwitch = null;
+      if (!to) { render(); return; }
+      openDevice(to);
+      return;
+    }
+    if (act === 'disconnect') {
+      /* his own disconnect: no automatic retry, ever */
+      S.userDisconnected = true;
+      clearReconnect();
+      if (S.device && S.retryTimers) { clearTimeout(S.retryTimers[S.device.id]); delete S.retryTimers[S.device.id]; }
+      setConn(S.device ? S.device.id : '', 'off');
+      if (S.device) Bridge.call('disconnect', { id: S.device.id, why: 'user' });
+      S.remote.connected = false;
+      S.remote.connecting = false;
+      S.menu = false;
+      render();
+      toast(S.lang === 'ar' ? 'الاتصال اتقطع' : 'Disconnected');
+      return;
+    }
+    if (act === 'findByMac') {
+      const mac = normalizeMac(n.dataset.mac || '');
+      if (!mac) return;
+      toast(S.lang === 'ar' ? 'بندور على الماك على الشبكة…' : 'Looking for that MAC on the network…');
+      Bridge.call('findByMac', { mac: mac });
+      return;
+    }
+    if (act === 'macSearch') {
+      const raw = (((el('macin') || {}).value) || '').trim();
+      const mac = normalizeMac(raw);
+      S.macSearch = raw;
+      if (!mac) { toast(S.lang === 'ar' ? 'الماك مش صح — 12 رقم سداسي عشري' : 'That MAC is not valid — 12 hex digits', true); return; }
+      toast(S.lang === 'ar' ? 'بندور على الماك على الشبكة…' : 'Looking for that MAC on the network…');
+      Bridge.call('findByMac', { mac: mac });
+      return;
+    }
+    if (act === 'openPortScan') {
+      S.menu = false;
+      S.ps = Object.assign({ open: [], done: 0, total: 0, running: false, reason: '' }, S.ps || {});
+      S.ps.host = S.ps.host || S.manualIp || (S.device ? S.device.ip : '') || '';
+      if (!S.ps.from) S.ps.from = '3000';
+      if (!S.ps.to) S.ps.to = '3010';
+      go('portscan');
+      return;
+    }
+    if (act === 'psStart') {
+      const a = parseAddress((((el('pshost') || {}).value) || '').trim());
+      const rg = parseRange(((el('psfrom') || {}).value) || '', ((el('psto') || {}).value) || '');
+      if (!a) { toast(S.lang === 'ar' ? 'العنوان مش صح' : 'That address is not valid', true); return; }
+      if (!rg) { toast(S.lang === 'ar' ? 'النطاق مش صح — من 1 لـ 65535' : 'That range is not valid — 1 to 65535', true); return; }
+      S.ps = { host: a.host, from: String(rg.from), to: String(rg.to), done: 0, total: rg.to - rg.from + 1, open: [], running: true, reason: '' };
+      render();
+      Bridge.call('portScan', { host: a.host, from: rg.from, to: rg.to });
+      return;
+    }
+    if (act === 'psCancel') {
+      Bridge.call('portScanCancel', {});
+      S.ps.running = false;
+      render();
+      return;
+    }
+    if (act === 'psPick') {
+      const port = parseInt(n.dataset.port, 10) || 0;
+      const host = (S.ps && S.ps.host) || '';
+      if (!port || !host) return;
+      const known = S.devices.find(d => d.ip === host);
+      if (known) {
+        known.port = port;
+        Bridge.call('saveDevice', { device: known });
+        S.device = known;
+        S.brandId = known.brand;
+        go('remote');
+        afterOpen();
+        return;
+      }
+      startPairManual(host, port, '');
+      return;
+    }
+    if (act === 'openMenu') { S.menu = true; render(); return; }
+    if (act === 'closeMenu') { if (S.menu) { S.menu = false; render(); } return; }
+    if (act === 'menuDevices') { S.menu = false; go('catalog'); return; }
+    if (act === 'menuLog') { openLog(); return; }
+    if (act === 'copyLog') { Bridge.call('copyLog', {}); return; }
+    if (act === 'shareLog') { Bridge.call('shareLog', {}); return; }
+    if (act === 'rescanLog') { S.found = []; render(); Bridge.call('scan', { proto: '' }); return; }
+    if (act === 'useAddr') {
+      const ip = n.dataset.ip;
+      if (S.device && ip) {
+        S.device.ip = ip;
+        Bridge.call('saveDevice', { device: S.device });
+        toast(S.lang === 'ar' ? 'عنوان التلفزيون اتحدّث' : 'The TV address was updated');
+        go('remote'); afterOpen();
+      }
+      return;
+    }
+    if (act === 'menuSettings') {
+      S.menu = false;
+      if (!S.device && S.devices.length) { S.device = S.devices[0]; S.brandId = S.device.brand; }
+      if (!S.device) {
+        toast(S.lang === 'ar' ? 'مفيش تلفزيون محفوظ لسه — ضيف تلفزيون الأول' : 'No saved TV yet — add a TV first');
+        render();
+        return;
+      }
+      S.overlay = String(Bridge.call('overlayState', {})) === 'yes';
+      S.settingsFrom = S.screen;
+      go('settings');
+      return;
+    }
+    if (act === 'openSettings') {
+      S.overlay = String(Bridge.call('overlayState', {})) === 'yes';
+      S.settingsFrom = S.screen;
+      go('settings');
+      return;
+    }
     if (act === 'askOverlay') {
       Bridge.call('requestOverlay', {});
       toast(S.lang === 'ar' ? 'فعّل «السماح بالعرض فوق التطبيقات» وبعدين ارجع' : 'Turn on "display over other apps", then come back');
@@ -499,8 +1094,16 @@ function bindActions() {
       Bridge.call('pair', { ip: d.ip, proto: d.proto || 'webos', device: d });
       return;
     }
+    if (act === 'reloadIcons') {
+      if (!S.device) return;
+      toast(S.lang === 'ar' ? 'بنحمّل الأيقونات الناقصة…' : 'Fetching the missing icons…');
+      Bridge.call('refreshIcons', { id: S.device.id });
+      return;
+    }
     if (act === 'reconnect') {
       if (!S.device) return;
+      S.userDisconnected = false;
+      clearReconnect();
       afterOpen();
       toast(S.lang === 'ar' ? 'بنتصل…' : 'Reconnecting…');
       return;
@@ -556,6 +1159,38 @@ function startPairFound(f) {
   Bridge.call('pair', { ip: f.ip, proto: b.proto, device: S.device });
 }
 
+/**
+ * An address he typed himself. It is saved as a device before anything is tried, so it stays in his
+ * list even when nothing answers, and the attempt never depends on discovery having found it.
+ */
+function startPairManual(ip, port, scheme) {
+  const b = brand(S.brandId) || brand('lg');
+  const id = b.id + '-' + String(ip).replace(/[^a-zA-Z0-9]/g, '-');
+  const dev = {
+    id: id,
+    brand: b.id,
+    proto: b.proto || 'webos',
+    model: '',
+    ip: ip,
+    port: port || 0,
+    name: ip + (port ? ':' + port : ''),
+    mac: '', clientKey: '', token: '',
+    manual: true,
+    named: false,
+    scheme: scheme || ''
+  };
+  S.brandId = b.id;
+  S.model = { id: b.id + '|' + ip, name: dev.name, sizes: '', year: 0 };
+  S.devices = S.devices.filter(x => x.id !== id).concat([dev]);
+  Bridge.call('saveDevice', { device: dev });
+  S.device = dev;
+  S.pendingIp = ip; S.pendingName = ''; S.pendingModel = '';
+  S.pair = { state: 'idle', prompt: false, pin: false, error: '', step: 1 };
+  S.fromScan = false;
+  go('pair');
+  Bridge.call('pair', { ip: ip, proto: dev.proto, device: dev });
+}
+
 function startPair(ip, name, model) {
   const b = brand(S.brandId), m = S.model;
   S.pendingIp = ip; S.pendingName = name; S.pendingModel = model;
@@ -581,6 +1216,18 @@ function startPair(ip, name, model) {
   document.documentElement.lang = S.lang;
 
   try { S.appVersion = Bridge.call('version', {}) || ''; } catch (e) { S.appVersion = ''; }
+  try {
+    S.netTvOnly = localStorage.getItem('netTvOnly') !== '0';
+    S.auto = localStorage.getItem('autoReconnect') === '1';
+    const secs = parseInt(localStorage.getItem('reconnectSecs') || '15', 10);
+    S.autoSecs = isNaN(secs) || secs < 0 ? 15 : secs;
+  } catch (e) { }
+  try { S.appName = Bridge.call('appName', {}) || ''; } catch (e) { S.appName = ''; }
+  try {
+    const bv = String(Bridge.call('build', {}) || '').split('|');
+    S.appVersionName = bv[0] || '';
+  } catch (e) { S.appVersionName = ''; }
+  if (S.appName) document.title = S.appName;
   try { S.devices = JSON.parse(Bridge.call('devices', {}) || '[]'); } catch (e) { S.devices = []; }
   if (q.get('devices') === '1') {
     S.devices = [
@@ -603,6 +1250,10 @@ function startPair(ip, name, model) {
     document.head.appendChild(st);
   }
   bindActions();
+  /* every saved TV comes up in the background, so switching never waits and never re-pairs */
+  if ((S.devices || []).length && !q.get('devices')) {
+    try { Bridge.call('connectAll', {}); } catch (e) { }
+  }
 
   if (wantScreen === 'pair') {
     S.screen = 'pair';
@@ -662,6 +1313,7 @@ window.__resumed = function () {
 };
 
 window.__backPressed = function () {
+  if (S.menu) { S.menu = false; render(); return; }
   if (S.screen === 'catalog') { Bridge.call('exitApp', {}); return; }
   back();
 };

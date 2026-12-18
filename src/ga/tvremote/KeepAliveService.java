@@ -1,4 +1,4 @@
-package com.instinct.tvremote;
+package ga.tvremote;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -41,7 +41,16 @@ public class KeepAliveService extends Service {
          .setSmallIcon(android.R.drawable.ic_menu_compass)
          .setOngoing(true)
          .setContentIntent(pi);
-        startForeground(ID, b.build());
+        /*
+         * The foreground service must never be able to end the app. If the system refuses the type
+         * or the notification, the service just stops being a foreground service; the remote keeps
+         * working while the app is on screen, which is the part that matters.
+         */
+        try {
+            startForeground(ID, b.build());
+        } catch (Throwable t) {
+            stopSelf();
+        }
     }
 
     @Override
