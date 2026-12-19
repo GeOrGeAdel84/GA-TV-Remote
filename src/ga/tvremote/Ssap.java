@@ -647,22 +647,6 @@ public class Ssap {
         input.send("type:button\nname:" + name + "\n\n");
     }
 
-    /** Relative pointer move (air mouse / touchpad). */
-    public void pointerMove(int dx, int dy) {
-        if (!ensurePointer()) return;
-        input.send("type:move\ndx:" + dx + "\ndy:" + dy + "\ndown:0\n\n");
-    }
-
-    public void pointerClick() {
-        if (!ensurePointer()) return;
-        input.send("type:click\n\n");
-    }
-
-    public void pointerScroll(int dy) {
-        if (!ensurePointer()) return;
-        input.send("type:scroll\ndx:0\ndy:" + dy + "\n\n");
-    }
-
     /** What the TV says is in front of the viewer: the app id and, when reported, the media. */
     public String[] nowPlaying() {
         String app = "";

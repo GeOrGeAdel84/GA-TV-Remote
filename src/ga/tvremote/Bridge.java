@@ -87,11 +87,6 @@ public class Bridge {
             case "wake": Wol.send(a.optString("mac"), a.optString("ip")); return "ok";
             case "setMute": doMute(a.optString("id"), a.optBoolean("muted")); return "ok";
             case "submitPin": doSubmitPin(a.optString("id"), a.optString("pin")); return "ok";
-            case "pointerMove": doPointerMove(a.optString("id"), a.optInt("dx"), a.optInt("dy")); return "ok";
-            case "pointerClick": doPointerClick(a.optString("id")); return "ok";
-            case "pointerScroll": doPointerScroll(a.optString("id"), a.optInt("dy")); return "ok";
-            case "airStart": doAirStart(a.optString("id"), (float) a.optDouble("sens", 900)); return "ok";
-            case "airStop": doAirStop(); return "ok";
             case "forgetKey": doForgetKey(a.optString("id")); return "ok";
             case "setActive": setActive(a.optBoolean("active", true)); return "ok";
             case "version": {
@@ -828,7 +823,6 @@ public class Bridge {
         });
     }
 
-    private Motion motion;
     private final Map<String, Thread> pollers = new ConcurrentHashMap<>();
 
     /** Polls what the TV has in front of the viewer: the app, and the media when it reports one. */
@@ -898,60 +892,6 @@ public class Bridge {
         t.start();
     }
 
-    private void doPointerMove(String id, int dx, int dy) {
-        final Ssap c = ssap.get(id);
-        if (c == null) return;
-        pool.execute(() -> c.pointerMove(dx, dy));
-    }
-
-    private void doPointerClick(String id) {
-        final Ssap c = ssap.get(id);
-        if (c == null) return;
-        pool.execute(c::pointerClick);
-    }
-
-    private void doPointerScroll(String id, int dy) {
-        final Ssap c = ssap.get(id);
-        if (c == null) return;
-        pool.execute(() -> c.pointerScroll(dy));
-    }
-
-    /** Gyroscope mode: the phone's rotation drives the TV pointer until airStop. */
-    private void doAirStart(final String id, float sens) {
-        act.runOnUiThread(() -> {
-            if (motion == null) {
-                final long[] lastEmit = { 0L };
-                final int[] acc = { 0, 0 };
-                motion = new Motion(act, new Motion.Cb() {
-                    public void move(int dx, int dy) {
-                        Ssap c = ssap.get(id);
-                        if (c != null) c.pointerMove(dx, dy);
-                        // mirror the same delta into the page so the pointer preview follows
-                        acc[0] += dx; acc[1] += dy;
-                        long now = System.currentTimeMillis();
-                        if (now - lastEmit[0] >= 60) {
-                            JSONObject o = new JSONObject();
-                            try { o.put("t", "pt"); o.put("dx", acc[0]); o.put("dy", acc[1]); } catch (Exception ignored) { }
-                            emit(o);
-                            lastEmit[0] = now; acc[0] = 0; acc[1] = 0;
-                        }
-                    }
-                    public void mode(int sensor) {
-                        try {
-                            JSONObject o = new JSONObject();
-                            o.put("t", "airMode");
-                            o.put("sensor", sensor == Motion.GYRO ? "gyro" : sensor == Motion.ROTVEC ? "rotation" : sensor == Motion.ACCEL ? "tilt" : "none");
-                            emit(o);
-                        } catch (Exception ignored) { }
-                    }
-                    public void unavailable() { emitSimple("noGyro"); }
-                });
-            }
-            motion.setSensitivity(sens);
-            if (!motion.start()) emitSimple("noGyro");
-        });
-    }
-
     /** Drop the TV's pairing key: the next pair asks the TV for a code again. */
     private void doForgetKey(String id) {
         JSONObject dev = store.byId(id);
@@ -965,9 +905,6 @@ public class Bridge {
         if (t != null) { try { t.close(); } catch (Exception ignored) { } }
     }
 
-    private void doAirStop() {
-        act.runOnUiThread(() -> { if (motion != null) motion.stop(); });
-    }
 
     private void doSubmitPin(String id, String pin) {
         final Ssap c = ssap.get(id);

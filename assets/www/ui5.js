@@ -7,7 +7,6 @@ function renderSettings() {
   const paired = !!(d.clientKey || d.token);
   const rawKey = String(d.clientKey || d.token || '');
   const masked = rawKey ? '•••• ' + rawKey.slice(-4) : '';
-  const s = S.sens || 2;
   const kv = (k, v) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
 
   return `<div class="screen">
@@ -36,19 +35,6 @@ function renderSettings() {
         ${paired ? kv(ar ? 'المفتاح' : 'Key', `<span class="dir-ltr num">${esc(masked)}</span>`) : ''}
         <button class="actbtn" data-act="repair">${ICONS.key}<span><span>${ar ? 'اقرن من جديد' : 'Pair again'}</span><span class="sub2">${ar ? 'يمسح المفتاح ويطلب من التلفزيون رقم جديد' : 'Clears the key and asks the TV for a new code'}</span></span></button>
         <button class="actbtn danger" data-act="forgetDev">${ICONS.trash}<span><span>${S.confirmForget ? (ar ? 'متأكد؟ اضغط تاني' : 'Sure? Tap again') : (ar ? 'انسى التلفزيون' : 'Forget this TV')}</span><span class="sub2">${ar ? 'يشيل التلفزيون والمفتاح من الموبايل' : 'Removes the TV and its key from the phone'}</span></span></button>
-      </div>
-
-      <div class="card">
-        <div class="chead">${ar ? 'المؤشر' : 'Pointer'}</div>
-        <div class="row">
-          <span class="k">${ar ? 'حساسية الحركة' : 'Air-mouse speed'}</span>
-          <span class="v"><span class="seg">
-            <button class="${s === 1 ? 'on' : ''}" data-act="sens" data-v="1">${ar ? 'بطيء' : 'Slow'}</button>
-            <button class="${s === 2 ? 'on' : ''}" data-act="sens" data-v="2">${ar ? 'وسط' : 'Medium'}</button>
-            <button class="${s === 3 ? 'on' : ''}" data-act="sens" data-v="3">${ar ? 'سريع' : 'Fast'}</button>
-          </span></span>
-        </div>
-        <div class="cardnote">${ar ? 'الحساسية بتتحكم في سرعة المؤشر في وضع الحركة (الجيروسكوب). التاتش باد مش بيتأثر بيها.' : 'Sets how fast the pointer moves in air-mouse (gyroscope) mode. The touchpad is not affected.'}</div>
       </div>
 
       <div class="card">

@@ -97,51 +97,6 @@ function dpadStage(r) {
   </div>`;
 }
 
-function touchStage() {
-  return `<div class="airwrap">
-    <div class="surface" id="surface">
-      <div class="ptr" id="ptr"></div>
-      <div class="sicon">${ICONS.pointer}<div class="stext">${S.lang === 'ar' ? 'اسحب هنا' : 'Drag here'}</div></div>
-    </div>
-    <div class="clickbar">
-      <button class="wide" data-act="pclick">${S.lang === 'ar' ? 'دوس' : 'Click'}</button>
-      <button data-act="key" data-k="back">${ICONS.back}</button>
-      <button data-act="key" data-k="home">${ICONS.home}</button>
-    </div>
-  </div>`;
-}
-
-function airNote() {
-  const s = S.airSensor;
-  if (!s || s === 'gyro') return '';
-  const ar = S.lang === 'ar';
-  const txt = s === 'tilt'
-    ? (ar ? 'الموبايل ده مفيش فيه جيروسكوب — المؤشر بيتحرك مع ميل الموبايل' : 'No gyroscope on this phone — the pointer follows how you tilt it')
-    : (ar ? 'المؤشر بيتحرك من حساس الاتجاه' : 'Pointer driven by the orientation sensor');
-  return `<div class="airnote">${esc(txt)}</div>`;
-}
-
-function airStage() {
-  const s = S.sens || 2;
-  return `<div class="airwrap">
-    <div class="surface" id="surface">
-      <div class="ptr" id="ptr"></div>
-      <div class="live" id="airlive">${S.airOn ? (S.lang === 'ar' ? 'شغال' : 'ACTIVE') : ''}</div>
-      <div class="sicon">${ICONS.gyro}<div class="stext">${S.lang === 'ar' ? 'حرّك الموبايل' : 'Tilt the phone'}</div></div>
-    </div>
-    <div class="sens">
-      <button class="${s === 1 ? 'on' : ''}" data-act="sens" data-v="1">${S.lang === 'ar' ? 'بطيء' : 'Slow'}</button>
-      <button class="${s === 2 ? 'on' : ''}" data-act="sens" data-v="2">${S.lang === 'ar' ? 'وسط' : 'Medium'}</button>
-      <button class="${s === 3 ? 'on' : ''}" data-act="sens" data-v="3">${S.lang === 'ar' ? 'سريع' : 'Fast'}</button>
-    </div>
-    <div class="clickbar">
-      <button class="wide" data-act="pclick">${S.lang === 'ar' ? 'دوس' : 'Click'}</button>
-      <button data-act="key" data-k="back">${ICONS.back}</button>
-      <button data-act="key" data-k="home">${ICONS.home}</button>
-    </div>
-  </div>`;
-}
-
 function renderRemote() {
   const d = S.device;
   if (!d) { S.screen = 'catalog'; return renderCatalog(); }
@@ -156,9 +111,8 @@ function renderRemote() {
         ? (S.lang === 'ar' ? 'التلفزيون مردّش بأي تطبيقات. جرّب «اتصل تاني».' : 'The TV returned no apps. Try Reconnect.')
         : t('noAppsBody'))}</div>`;
 
-  const mode = S.mode || 'dpad';
-  const stage = mode === 'touch' ? touchStage() : mode === 'air' ? airStage() : dpadStage(r);
-  const hint = mode === 'touch' ? t('hintTouch') : mode === 'air' ? t('hintAir') : t('hintDpad');
+  const stage = dpadStage(r);
+  const hint = t('hintDpad');
   const state = live ? t('online') : (r.connecting ? t('connecting') : t('offline'));
 
   return `<div class="screen"><div class="remote">
@@ -180,13 +134,7 @@ function renderRemote() {
 
     ${nowCard(d, r)}
 
-    <div class="modes">
-      <button class="${mode === 'dpad' ? 'on' : ''}" data-act="setMode" data-v="dpad">${ICONS.dpad}<span>${t('modeDpad')}</span></button>
-      <button class="${mode === 'touch' ? 'on' : ''}" data-act="setMode" data-v="touch">${ICONS.pointer}<span>${t('modeTouch')}</span></button>
-      <button class="${mode === 'air' ? 'on' : ''}" data-act="setMode" data-v="air">${ICONS.gyro}<span>${t('modeAir')}</span></button>
-    </div>
     <div class="modehint">${hint}</div>
-    ${mode === 'air' ? airNote() : ''}
 
     <div class="stage">${stage}</div>
 

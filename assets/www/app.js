@@ -76,7 +76,6 @@ const Mock = {
     ]);
     if (method === 'build') return '1.0.6|21';
     if (method === 'version') return '1.0.6';
-    if (method === 'airStart') { setTimeout(() => window.onNative(JSON.stringify({ t: 'airMode', sensor: 'gyro' })), 80); return 'ok'; }
     if (method === 'forgetKey') { Mock.saved = (Mock.saved || []).map(d => { const c = Object.assign({}, d); delete c.clientKey; delete c.token; return c; }); return 'ok'; }
     if (method === 'key') return 'ok';
     if (method === 'wake' || method === 'powerOff') return 'ok';
@@ -84,9 +83,6 @@ const Mock = {
   }
 };
 
-S.mode = S.mode || 'dpad';
-S.sens = S.sens || 2;
-S.airOn = false;
 S.remote.nowApp = '';
 S.remote.nowMedia = '';
 S.remote.nowElapsed = 0;
@@ -114,7 +110,6 @@ function back() {
     return;
   }
   if (S.screen === 'remote') {
-    if (S.airOn) { S.airOn = false; Bridge.call('airStop', {}); }
     go('catalog');
   }
   else if (S.screen === 'brand' || S.screen === 'connect' || S.screen === 'scan' || S.screen === 'pair') {
@@ -152,7 +147,6 @@ window.onNative = function (raw) {
       }
       break;
     }
-    case 'pt': ptMove((e.dx || 0) * 0.5, (e.dy || 0) * 0.5); break;
     case 'pairPrompt': S.pair.prompt = true; S.pair.step = 2; if (S.screen === 'pair') render(); break;
     case 'pairPin': S.pair.pin = true; S.pair.prompt = true; S.pair.step = 2; if (S.screen === 'pair') render(); break;
     case 'paired': {
@@ -317,10 +311,6 @@ window.onNative = function (raw) {
       updateNow();
       break;
     }
-    case 'airMode': S.airSensor = e.sensor || ''; if (S.screen === 'remote' && S.mode === 'air') render(); break;
-    case 'noGyro':
-      if (S.screen === 'remote') { toast(S.lang === 'ar' ? 'الموبايل ده مفيش فيه جيروسكوب — استخدم التاتش' : 'No gyroscope on this phone — use the touchpad', true); setMode('touch'); }
-      break;
     case 'app': {
       if (e.id && S.device && e.id !== S.device.id) break;
       S.remote.app = e.app || null;
@@ -413,13 +403,16 @@ function clearReconnect() {
 }
 
 function openDevice(d) {
+  /* Each TV has its own connection. Read this one's state before it becomes the active device,
+     otherwise the TV we are leaving lends it its "connected" and the new one shows a remote that
+     has no socket behind it. */
+  const state = (S.conn && S.conn[d.id]) || 'off';
   S.device = d; S.brandId = d.brand; S.fromScan = false;
   S.userDisconnected = false;
   clearReconnect();
   try { localStorage.setItem('lastDevice', d.id); } catch (e) { }
   go('remote');
   /* the other TVs stay connected: switching is just choosing which one gets the commands */
-  const state = connOf(d);
   S.remote = { connected: state === 'on', connecting: state !== 'on', volume: null, muted: false, app: null, apps: [], loadingApps: true, powered: true };
   render();
   if (state !== 'on') afterOpen();
@@ -703,35 +696,6 @@ function updateNow() {
   }
 }
 
-/* on-screen pointer preview: mirrors the deltas being sent to the TV */
-const PT = { x: 0, y: 0 };
-function ptReset() {
-  PT.x = 0; PT.y = 0;
-  const p = el('ptr');
-  if (p) { p.style.transform = 'translate(0px,0px)'; if (p.parentElement) p.parentElement.classList.remove('active'); }
-}
-function ptMove(dx, dy) {
-  const p = el('ptr');
-  if (!p || !p.parentElement) return;
-  const r = p.parentElement.getBoundingClientRect();
-  const lim = Math.max(20, Math.min(r.width, r.height) / 2 - 30);
-  PT.x = Math.max(-lim, Math.min(lim, PT.x + dx));
-  PT.y = Math.max(-lim, Math.min(lim, PT.y + dy));
-  p.style.transform = `translate(${PT.x.toFixed(1)}px,${PT.y.toFixed(1)}px)`;
-  p.parentElement.classList.add('active');
-}
-
-function setMode(v) {
-  S.mode = v;
-  if (v !== 'air' && S.airOn) { S.airOn = false; Bridge.call('airStop', {}); }
-  if (v === 'air' && S.device && S.remote.connected) {
-    S.airOn = true;
-    Bridge.call('airStart', { id: S.device.id, sens: S.sens === 1 ? 500 : S.sens === 3 ? 1900 : 950 });
-  }
-  render();
-  ptReset();
-}
-
 /* ---------- actions ---------- */
 function bindActions() {
   el('app').addEventListener('input', (ev) => {
@@ -751,37 +715,6 @@ function bindActions() {
       }, 90);
     }
   });
-  let touchStart = null;
-  el('app').addEventListener('touchstart', (ev) => {
-    const s = ev.target.closest && ev.target.closest('#surface');
-    if (!s) return;
-    const t = ev.touches[0];
-    touchStart = { x: t.clientX, y: t.clientY, moved: 0, lx: t.clientX, ly: t.clientY, t0: Date.now() };
-    ev.preventDefault();
-  }, { passive: false });
-
-  el('app').addEventListener('touchmove', (ev) => {
-    const s = ev.target.closest && ev.target.closest('#surface');
-    if (!s || !touchStart) return;
-    const t = ev.touches[0];
-    const dx = Math.round((t.clientX - touchStart.lx) * 1.6);
-    const dy = Math.round((t.clientY - touchStart.ly) * 1.6);
-    touchStart.lx = t.clientX;
-    touchStart.ly = t.clientY;
-    touchStart.moved += Math.abs(dx) + Math.abs(dy);
-    if (S.remote.connected && (dx || dy)) Bridge.call('pointerMove', { id: S.device.id, dx: dx, dy: dy });
-    if (dx || dy) ptMove(dx * 0.5, dy * 0.5);
-    ev.preventDefault();
-  }, { passive: false });
-
-  el('app').addEventListener('touchend', (ev) => {
-    const s = ev.target.closest && ev.target.closest('#surface');
-    if (!s || !touchStart) return;
-    const quick = Date.now() - touchStart.t0 < 300;
-    if (touchStart.moved < 12 && quick && S.remote.connected) Bridge.call('pointerClick', { id: S.device.id });
-    touchStart = null;
-  });
-
   el('app').addEventListener('click', (ev) => {
     const n = ev.target.closest('[data-act]');
     if (!n) return;
@@ -810,6 +743,13 @@ function bindActions() {
         if (mm) m = { id: id, name: mm.n, sizes: mm.s || '', year: Number(parts[1]) };
       }
       if (!m && b && b.series) m = b.series.flatMap(s => s.models).find(x => x.id === id);
+      if (!m && id.indexOf('|') > 0) {
+        /* a model number he typed himself: the search row offers it even when the catalog does not
+           carry that exact number, so the row must still open the connect screen. */
+        const parts = id.split('|');
+        const dec = decodeModel(parts[2]);
+        m = { id: id, name: parts[2], sizes: '', year: Number(parts[1]) || (dec ? dec.year : 0) };
+      }
       S.model = m; S.found = []; S.manualIp = ''; go('connect'); return;
     }
     if (act === 'quickScan') {
@@ -950,20 +890,6 @@ function bindActions() {
       if (!/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/.test(mac)) { toast(t('macBad'), true); return; }
       Bridge.call('wake', { mac: mac, ip: '' });
       toast(t('waking'));
-      return;
-    }
-    if (act === 'setMode') { setMode(n.dataset.v); return; }
-    if (act === 'sens') {
-      S.sens = Number(n.dataset.v);
-      if (S.mode === 'air' && S.remote.connected) {
-        Bridge.call('airStart', { id: S.device.id, sens: S.sens === 1 ? 500 : S.sens === 3 ? 1900 : 950 });
-      }
-      render();
-      return;
-    }
-    if (act === 'pclick') {
-      if (!S.remote.connected) { toast(t('offline'), true); return; }
-      Bridge.call('pointerClick', { id: S.device.id });
       return;
     }
     if (act === 'toBrand') { go('brand'); return; }
@@ -1319,7 +1245,6 @@ function startPair(ip, name, model) {
 
   const wantBrand = q.get('brand'), wantModel = q.get('model'), wantScreen = q.get('screen');
   if (q.get('q')) S.q = q.get('q');
-  if (q.get('mode')) S.mode = q.get('mode');
   if (wantBrand) S.brandId = wantBrand;
   if (wantModel) {
     const b = brand(wantBrand);
