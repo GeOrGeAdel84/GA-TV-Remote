@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Remote</string>
+    <string name="app_name">GA TV Remote</string>
+    <string name="log_share">Share diagnostic log</string>
+    <string name="log_copied">Log copied</string>
 </resources>

@@ -116,7 +116,7 @@ function renderBrandYears() {
     ${topBar({ back: true, eyebrow: t('brands'), title: L(b.name), right: langSwitch() })}
     <div class="scroll">
       <div class="brandhero">
-        <div class="big">${esc(b.mono)}</div>
+        <div class="big">${brandLogo(b, 'hero')}</div>
         <div class="os">
           <span class="chip ${b.support === 'full' ? 'acc' : 'warn'}">${b.support === 'full' ? t('full') : t('limited')}</span>
           <span class="chip dir-ltr">${esc(b.os)}</span>

@@ -1,8 +1,11 @@
-package com.instinct.tvremote;
+package ga.tvremote;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -33,9 +36,34 @@ public class MainActivity extends Activity {
         bridge = new Bridge(this, web);
         web.addJavascriptInterface(bridge, "__android");
 
+        /*
+         * targetSdk 35 and above means Android 15+ draws the app edge to edge, so the page would sit
+         * under the status and navigation bars. From API 30 we ask for that layout ourselves and pad
+         * the web view by the system bar insets, which keeps every screen clear of both bars. On
+         * older releases the window still fits the system bars, so nothing is padded there.
+         */
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    android.graphics.Insets bars = insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                    return insets;
+                }
+            });
+        }
+
         setContentView(web);
         web.loadUrl("file:///android_asset/www/index.html");
-        startService(new Intent(this, KeepAliveService.class));
+        /*
+         * The keep-alive service is an extra. If the system refuses to start it, the remote still
+         * has to open, so nothing in here may take the activity down.
+         */
+        try {
+            startService(new Intent(this, KeepAliveService.class));
+        } catch (Throwable ignored) { }
     }
 
     @Override

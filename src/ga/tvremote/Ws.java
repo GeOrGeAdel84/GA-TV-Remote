@@ -1,4 +1,4 @@
-package com.instinct.tvremote;
+package ga.tvremote;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -149,7 +149,7 @@ public class Ws {
                 if (opcode == 0x9) {                       // ping
                     sendFrame(0x0A, payload);
                 } else if (opcode == 0x8) {                 // close
-                    reason = "peer close";
+                    reason = closeReason(payload);
                     break;
                 } else if (opcode == 0x1 || opcode == 0x0) {
                     frag.write(payload);
@@ -167,6 +167,17 @@ public class Ws {
             closeQuietly();
             if (listener != null) listener.onClose(reason);
         }
+    }
+
+    /** "1000 bye" — the code and the text the other end put in its close frame. */
+    private static String closeReason(byte[] payload) {
+        if (payload == null || payload.length < 2) return "peer close (no code)";
+        int code = ((payload[0] & 0xff) << 8) | (payload[1] & 0xff);
+        String text = "";
+        if (payload.length > 2) {
+            try { text = new String(payload, 2, payload.length - 2, "UTF-8"); } catch (Exception ignored) { }
+        }
+        return "close " + code + (text.isEmpty() ? "" : " " + text);
     }
 
     private byte[] readN(int n) throws IOException {
